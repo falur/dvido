@@ -10,4 +10,4 @@ use Cycle\ORM\Select\Repository;
 /**
  * @extends Repository<Message>
  */
-class MessageRepository extends Repository {}
+final class MessageRepository extends Repository {}

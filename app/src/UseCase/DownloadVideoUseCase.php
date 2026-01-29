@@ -29,7 +29,6 @@ final readonly class DownloadVideoUseCase
 
     public function execute(int $downloadId): void
     {
-        /** @var Download|null $download */
         $download = $this->downloadRepository->findByPK($downloadId);
 
         if ($download === null) {
@@ -67,10 +66,14 @@ final readonly class DownloadVideoUseCase
 
         $file = \fopen($filePath, 'r');
 
+        if ($file === false) {
+            throw new \RuntimeException('Failed to open downloaded file: ' . $filePath);
+        }
+
         $chatId = $download->telegramUser->telegramId;
 
         try {
-            if ($fileSize && $fileSize <= $this->config->getMaxFileSize()) {
+            if ($fileSize !== null && $fileSize <= $this->config->getMaxFileSize()) {
                 $sentMessage = $this->bot->sendVideo(
                     video: InputFile::make($file),
                     chat_id: $chatId,
@@ -87,7 +90,7 @@ final readonly class DownloadVideoUseCase
             \fclose($file);
         }
 
-        $messageType = $fileSize && $fileSize <= $this->config->getMaxFileSize()
+        $messageType = $fileSize !== null && $fileSize <= $this->config->getMaxFileSize()
             ? MessageType::Video
             : MessageType::Document;
 
@@ -117,7 +120,8 @@ final readonly class DownloadVideoUseCase
         ));
 
         $filePath = $this->downloadVideo($download->url);
-        $fileSize = \filesize($filePath) ?: null;
+        $rawSize = \filesize($filePath);
+        $fileSize = $rawSize !== false && $rawSize > 0 ? $rawSize : null;
 
         $this->updateDownload->execute($download, new UpdateDownloadDto(
             status: DownloadStatus::Downloaded,
@@ -158,7 +162,7 @@ final readonly class DownloadVideoUseCase
         $outputPrefix = \str_replace('.%(ext)s', '', $outputTemplate);
         $files = \glob($outputPrefix . '.*');
 
-        if (empty($files)) {
+        if ($files === false || $files === []) {
             throw new \RuntimeException('Downloaded file not found');
         }
 

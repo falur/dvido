@@ -19,6 +19,7 @@ final class TelegramBootloader extends Bootloader
 
     public function boot(Nutgram $bot, DirectoriesInterface $dirs): void
     {
+        /** @var callable(Nutgram): void $registerRoutes */
         $registerRoutes = require $dirs->get('app') . 'src/Endpoint/Telegram/routes.php';
         $registerRoutes($bot);
     }

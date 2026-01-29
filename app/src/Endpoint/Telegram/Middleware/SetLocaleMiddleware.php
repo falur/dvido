@@ -17,7 +17,7 @@ final readonly class SetLocaleMiddleware
         private CatalogueManagerInterface $catalogueManager,
     ) {}
 
-    public function __invoke(Nutgram $bot, $next): void
+    public function __invoke(Nutgram $bot, callable $next): void
     {
         $languageCode = $bot->user()?->language_code;
 

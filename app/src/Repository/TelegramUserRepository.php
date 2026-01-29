@@ -10,7 +10,7 @@ use Cycle\ORM\Select\Repository;
 /**
  * @extends Repository<TelegramUser>
  */
-class TelegramUserRepository extends Repository
+final class TelegramUserRepository extends Repository
 {
     public function findByTelegramId(int $telegramId): ?TelegramUser
     {

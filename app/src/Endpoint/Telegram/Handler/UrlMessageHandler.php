@@ -31,14 +31,21 @@ final readonly class UrlMessageHandler
 
     public function __invoke(Nutgram $bot, string $url): void
     {
-        $telegramUser = $this->registerUser->execute($bot->user());
+        $user = $bot->user();
+        $message = $bot->message();
+
+        if ($user === null || $message === null) {
+            throw new \RuntimeException('user or message not allowed');
+        }
+
+        $telegramUser = $this->registerUser->execute($user);
 
         $this->createMessage->execute(new CreateMessageDto(
             telegramUser: $telegramUser,
             direction: MessageDirection::Incoming,
             type: MessageType::Text,
-            telegramMessageId: $bot->message()->message_id,
-            text: $bot->message()->text,
+            telegramMessageId: $message->message_id,
+            text: $message->text,
         ));
 
         $platform = $this->resolveVideoPlatform->execute($url);

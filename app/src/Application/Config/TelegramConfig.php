@@ -21,34 +21,35 @@ final class TelegramConfig extends InjectableConfig
 
     public function getBotToken(): string
     {
-        return $this->config['botToken'];
+        return (string) ($this->config['botToken'] ?? '');
     }
 
     public function getWebhookSecret(): string
     {
-        return $this->config['webhookSecret'];
+        return (string) ($this->config['webhookSecret'] ?? '');
     }
 
     public function getYtDlpPath(): string
     {
-        return $this->config['ytDlpPath'];
+        return (string) ($this->config['ytDlpPath'] ?? '/usr/local/bin/yt-dlp');
     }
 
     public function getDownloadDir(): string
     {
-        return $this->config['downloadDir'];
+        return (string) ($this->config['downloadDir'] ?? '');
     }
 
     public function getMaxFileSize(): int
     {
-        return $this->config['maxFileSize'];
+        return (int) ($this->config['maxFileSize'] ?? 50 * 1024 * 1024);
     }
 
     /**
-     * @return Platform[]
+     * @return list<Platform>
      */
     public function getPlatforms(): array
     {
-        return $this->config['platforms'];
+        /** @var list<Platform> */
+        return $this->config['platforms'] ?? [];
     }
 }

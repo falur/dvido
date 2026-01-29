@@ -1,3 +1,41 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<files>
+<files psalm-version="6.14.3@d0b040a91f280f071c1abcb1b77ce3822058725a">
+  <file src="app/src/Application/Bootloader/TelegramBootloader.php">
+    <UnresolvableInclude>
+      <code><![CDATA[require $dirs->get('app') . 'src/Endpoint/Telegram/routes.php']]></code>
+    </UnresolvableInclude>
+  </file>
+  <file src="app/src/Endpoint/Console/SetWebhookCommand.php">
+    <PropertyNotSetInConstructor>
+      <code><![CDATA[$url]]></code>
+    </PropertyNotSetInConstructor>
+  </file>
+  <file src="app/src/Endpoint/Telegram/Middleware/SetLocaleMiddleware.php">
+    <UndefinedInterfaceMethod>
+      <code><![CDATA[setLocale]]></code>
+    </UndefinedInterfaceMethod>
+  </file>
+  <file src="app/src/Entity/Download.php">
+    <PropertyNotSetInConstructor>
+      <code><![CDATA[$id]]></code>
+      <code><![CDATA[$platform]]></code>
+      <code><![CDATA[$telegramUser]]></code>
+      <code><![CDATA[$url]]></code>
+    </PropertyNotSetInConstructor>
+  </file>
+  <file src="app/src/Entity/Message.php">
+    <PropertyNotSetInConstructor>
+      <code><![CDATA[$direction]]></code>
+      <code><![CDATA[$id]]></code>
+      <code><![CDATA[$telegramUser]]></code>
+      <code><![CDATA[$type]]></code>
+    </PropertyNotSetInConstructor>
+  </file>
+  <file src="app/src/Entity/TelegramUser.php">
+    <PropertyNotSetInConstructor>
+      <code><![CDATA[$firstName]]></code>
+      <code><![CDATA[$id]]></code>
+      <code><![CDATA[$telegramId]]></code>
+    </PropertyNotSetInConstructor>
+  </file>
 </files>

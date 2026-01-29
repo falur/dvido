@@ -10,6 +10,9 @@ final readonly class DownloadVideoPayload
         public int $downloadId,
     ) {}
 
+    /**
+     * @param array{downloadId: int|string} $data
+     */
     public static function fromArray(array $data): self
     {
         return new self(
@@ -17,6 +20,9 @@ final readonly class DownloadVideoPayload
         );
     }
 
+    /**
+     * @return array{downloadId: int}
+     */
     public function toArray(): array
     {
         return [

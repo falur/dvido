@@ -22,14 +22,16 @@ final class TelegramController
     public function webhook(ServerRequestInterface $request, Nutgram $bot): ResponseInterface
     {
         $body = (string) $request->getBody();
+
+        /** @var array<string, mixed>|null $data */
         $data = \json_decode($body, true);
 
-        if (!empty($data)) {
-            /** @var Hydrator $hydrator */
+        if (\is_array($data) && $data !== []) {
             $hydrator = $bot->getContainer()->get(Hydrator::class);
+            \assert($hydrator instanceof Hydrator);
 
-            /** @var Update $update */
             $update = $hydrator->hydrate($data, Update::class);
+            \assert($update instanceof Update);
 
             $bot->processUpdate($update);
         }

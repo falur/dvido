@@ -22,7 +22,7 @@ final class SetWebhookCommand extends Command
 
         $bot->setWebhook(
             url: $this->url,
-            secret_token: $secret ?: null,
+            secret_token: $secret !== '' ? $secret : null,
         );
 
         $this->info("Webhook set to: {$this->url}");
