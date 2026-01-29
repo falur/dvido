@@ -13,8 +13,7 @@ final class RegisterTelegramUserUseCase
     public function __construct(
         private readonly TelegramUserRepository $repository,
         private readonly EntityManagerInterface $entityManager,
-    ) {
-    }
+    ) {}
 
     public function execute(\SergiX44\Nutgram\Telegram\Types\User\User $user): TelegramUser
     {

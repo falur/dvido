@@ -12,6 +12,5 @@ final readonly class CreateDownloadDto
         public TelegramUser $telegramUser,
         public string $url,
         public string $platform,
-    ) {
-    }
+    ) {}
 }

@@ -25,8 +25,7 @@ final readonly class DownloadVideoUseCase
         private Nutgram $bot,
         private TranslatorInterface $translator,
         private TelegramConfig $config,
-    ) {
-    }
+    ) {}
 
     public function execute(int $downloadId): void
     {
@@ -34,7 +33,7 @@ final readonly class DownloadVideoUseCase
         $download = $this->downloadRepository->findByPK($downloadId);
 
         if ($download === null) {
-            throw new \RuntimeException(sprintf('Download #%d not found', $downloadId));
+            throw new \RuntimeException(\sprintf('Download #%d not found', $downloadId));
         }
 
         try {
@@ -165,5 +164,4 @@ final readonly class DownloadVideoUseCase
 
         return $files[0];
     }
-
 }

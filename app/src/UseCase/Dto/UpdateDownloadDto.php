@@ -13,6 +13,5 @@ final readonly class UpdateDownloadDto
         public ?int $fileSize = null,
         public ?string $errorMessage = null,
         public ?\DateTimeImmutable $completedAt = null,
-    ) {
-    }
+    ) {}
 }

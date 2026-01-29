@@ -10,6 +10,5 @@ final readonly class Platform
         public string $name,
         public string $pattern,
         public string $label,
-    ) {
-    }
+    ) {}
 }

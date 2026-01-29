@@ -21,8 +21,7 @@ final readonly class StartCommandHandler
         private CreateMessageUseCase $createMessage,
         private TranslatorInterface $translator,
         private TelegramConfig $telegramConfig,
-    ) {
-    }
+    ) {}
 
     public function __invoke(Nutgram $bot): void
     {

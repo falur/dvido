@@ -11,8 +11,7 @@ final readonly class FallbackHandler
 {
     public function __construct(
         private TranslatorInterface $translator,
-    ) {
-    }
+    ) {}
 
     public function __invoke(Nutgram $bot): void
     {

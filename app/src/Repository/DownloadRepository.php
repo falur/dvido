@@ -10,6 +10,4 @@ use Cycle\ORM\Select\Repository;
 /**
  * @extends Repository<Download>
  */
-class DownloadRepository extends Repository
-{
-}
+class DownloadRepository extends Repository {}

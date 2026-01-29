@@ -12,8 +12,7 @@ final class UpdateDownloadUseCase
 {
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
-    ) {
-    }
+    ) {}
 
     public function execute(Download $download, UpdateDownloadDto $dto): Download
     {

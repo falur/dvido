@@ -12,8 +12,7 @@ final class CreateMessageUseCase
 {
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
-    ) {
-    }
+    ) {}
 
     public function execute(CreateMessageDto $dto): Message
     {

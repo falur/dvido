@@ -10,8 +10,7 @@ final class ResolveVideoPlatformUseCase
 {
     public function __construct(
         private readonly TelegramConfig $config,
-    ) {
-    }
+    ) {}
 
     public function execute(string $url): ?string
     {

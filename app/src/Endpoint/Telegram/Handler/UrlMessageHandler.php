@@ -27,8 +27,7 @@ final readonly class UrlMessageHandler
         private CreateDownloadUseCase $createDownload,
         private QueueInterface $queue,
         private TranslatorInterface $translator,
-    ) {
-    }
+    ) {}
 
     public function __invoke(Nutgram $bot, string $url): void
     {

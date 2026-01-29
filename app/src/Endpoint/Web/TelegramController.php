@@ -16,8 +16,7 @@ final class TelegramController
 {
     public function __construct(
         private readonly ResponseWrapper $response,
-    ) {
-    }
+    ) {}
 
     #[Route(route: '/api/telegram/webhook', name: 'telegram.webhook', methods: ['POST'])]
     public function webhook(ServerRequestInterface $request, Nutgram $bot): ResponseInterface

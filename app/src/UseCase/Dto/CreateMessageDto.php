@@ -18,6 +18,5 @@ final readonly class CreateMessageDto
         public ?int $telegramMessageId = null,
         public ?string $text = null,
         public ?Download $download = null,
-    ) {
-    }
+    ) {}
 }

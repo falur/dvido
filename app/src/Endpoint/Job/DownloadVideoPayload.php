@@ -8,7 +8,13 @@ final readonly class DownloadVideoPayload
 {
     public function __construct(
         public int $downloadId,
-    ) {
+    ) {}
+
+    public static function fromArray(array $data): self
+    {
+        return new self(
+            downloadId: (int) $data['downloadId'],
+        );
     }
 
     public function toArray(): array
@@ -16,12 +22,5 @@ final readonly class DownloadVideoPayload
         return [
             'downloadId' => $this->downloadId,
         ];
-    }
-
-    public static function fromArray(array $data): self
-    {
-        return new self(
-            downloadId: (int) $data['downloadId'],
-        );
     }
 }

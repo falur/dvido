@@ -15,8 +15,7 @@ final readonly class SetLocaleMiddleware
         private TranslatorInterface $translator,
         private TranslatorConfig $config,
         private CatalogueManagerInterface $catalogueManager,
-    ) {
-    }
+    ) {}
 
     public function __invoke(Nutgram $bot, $next): void
     {
