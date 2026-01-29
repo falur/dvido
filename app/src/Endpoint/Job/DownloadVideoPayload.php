@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Endpoint\Job;
+
+final readonly class DownloadVideoPayload
+{
+    public function __construct(
+        public int $downloadId,
+    ) {
+    }
+
+    public function toArray(): array
+    {
+        return [
+            'downloadId' => $this->downloadId,
+        ];
+    }
+
+    public static function fromArray(array $data): self
+    {
+        return new self(
+            downloadId: (int) $data['downloadId'],
+        );
+    }
+}

@@ -142,6 +142,9 @@ class Kernel extends \Spiral\Framework\Kernel
     public function defineAppBootloaders(): array
     {
         return [
+            // Telegram bot
+            Bootloader\TelegramBootloader::class,
+
             // Application domain
             Bootloader\AppBootloader::class,
         ];

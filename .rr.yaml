@@ -27,4 +27,8 @@ jobs:
     pool:
         num_workers: 2
         max_worker_memory: 100
-    consume: {  }
+    consume:
+        memory:
+            driver: memory
+            config:
+                priority: 1

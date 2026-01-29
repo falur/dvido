@@ -93,7 +93,7 @@ return [
          * @link https://spiral.dev/docs/queue-jobs#job-handler-registry
          */
         'handlers' => [
-            // 'ping' => \App\Endpoint\Job\Ping::class
+            \App\Endpoint\Job\DownloadVideoJob::class => \App\Endpoint\Job\DownloadVideoJob::class,
         ],
 
         /**

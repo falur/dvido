@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Bootloader;
+
+use App\Application\Config\TelegramConfig;
+use Psr\Container\ContainerInterface;
+use SergiX44\Nutgram\Configuration;
+use SergiX44\Nutgram\Nutgram;
+use Spiral\Boot\Bootloader\Bootloader;
+use Spiral\Boot\DirectoriesInterface;
+
+final class TelegramBootloader extends Bootloader
+{
+    protected const SINGLETONS = [
+        Nutgram::class => [self::class, 'createBot'],
+    ];
+
+    public function boot(Nutgram $bot, DirectoriesInterface $dirs): void
+    {
+        $registerRoutes = require $dirs->get('app') . 'src/Endpoint/Telegram/routes.php';
+        $registerRoutes($bot);
+    }
+
+    private function createBot(TelegramConfig $config, ContainerInterface $container): Nutgram
+    {
+        return new Nutgram(
+            $config->getBotToken(),
+            new Configuration(
+                container: $container,
+            ),
+        );
+    }
+}
