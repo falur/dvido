@@ -12,7 +12,7 @@ use Cycle\Annotated\Annotation\Table\Index;
 
 #[Entity(repository: TelegramUserRepository::class, table: 'telegram_users')]
 #[Index(columns: ['telegram_id'], unique: true)]
-final class TelegramUser
+class TelegramUser
 {
     #[Column(type: 'primary')]
     public int $id;

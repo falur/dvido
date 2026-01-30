@@ -12,8 +12,7 @@ final class TelegramConfig extends InjectableConfig
 
     protected array $config = [
         'botToken' => '',
-        'webhookSecret' => '',
-        'ytDlpPath' => '/usr/local/bin/yt-dlp',
+        'ytDlpPath' => 'yt-dlp',
         'downloadDir' => '',
         'maxFileSize' => 50 * 1024 * 1024,
         'platforms' => [],
@@ -24,14 +23,9 @@ final class TelegramConfig extends InjectableConfig
         return (string) ($this->config['botToken'] ?? '');
     }
 
-    public function getWebhookSecret(): string
-    {
-        return (string) ($this->config['webhookSecret'] ?? '');
-    }
-
     public function getYtDlpPath(): string
     {
-        return (string) ($this->config['ytDlpPath'] ?? '/usr/local/bin/yt-dlp');
+        return (string) ($this->config['ytDlpPath'] ?? 'yt-dlp');
     }
 
     public function getDownloadDir(): string

@@ -12,7 +12,7 @@ use Cycle\Annotated\Annotation\Relation\BelongsTo;
 use Cycle\Annotated\Annotation\Relation\HasMany;
 
 #[Entity(repository: DownloadRepository::class, table: 'downloads')]
-final class Download
+class Download
 {
     #[Column(type: 'primary')]
     public int $id;
@@ -26,7 +26,7 @@ final class Download
     #[Column(type: 'string')]
     public string $platform;
 
-    #[Column(type: 'string', typecast: 'string')]
+    #[Column(type: 'string', typecast: DownloadStatus::class)]
     public DownloadStatus $status = DownloadStatus::Pending;
 
     #[Column(type: 'text', nullable: true)]
@@ -41,7 +41,7 @@ final class Download
     #[Column(type: 'datetime', nullable: true)]
     public ?\DateTimeImmutable $completedAt = null;
 
-    #[HasMany(target: Message::class)]
+    #[HasMany(target: Message::class, nullable: true)]
     public iterable $messages = [];
 
     public function __construct()

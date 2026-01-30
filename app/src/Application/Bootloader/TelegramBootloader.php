@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Bootloader;
 
 use App\Application\Config\TelegramConfig;
+use App\Application\Container\SpiralContainerAdapter;
 use Psr\Container\ContainerInterface;
 use SergiX44\Nutgram\Configuration;
 use SergiX44\Nutgram\Nutgram;
@@ -29,7 +30,7 @@ final class TelegramBootloader extends Bootloader
         return new Nutgram(
             $config->getBotToken(),
             new Configuration(
-                container: $container,
+                container: new SpiralContainerAdapter($container),
             ),
         );
     }

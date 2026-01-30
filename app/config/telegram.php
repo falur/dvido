@@ -6,7 +6,6 @@ use App\Application\Config\Platform;
 
 return [
     'botToken' => env('TELEGRAM_BOT_TOKEN', ''),
-    'webhookSecret' => env('TELEGRAM_WEBHOOK_SECRET', ''),
 
     'ytDlpPath' => env('YT_DLP_PATH', '/usr/local/bin/yt-dlp'),
     'downloadDir' => directory('runtime') . 'downloads',

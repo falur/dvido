@@ -12,6 +12,7 @@ use App\Enum\MessageType;
 use App\Repository\DownloadRepository;
 use App\UseCase\Dto\CreateMessageDto;
 use App\UseCase\Dto\UpdateDownloadDto;
+use Psr\Log\LoggerInterface;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Internal\InputFile;
 use Spiral\Translator\TranslatorInterface;
@@ -25,6 +26,7 @@ final readonly class DownloadVideoUseCase
         private Nutgram $bot,
         private TranslatorInterface $translator,
         private TelegramConfig $config,
+        private LoggerInterface $logger,
     ) {}
 
     public function execute(int $downloadId): void
@@ -40,6 +42,8 @@ final readonly class DownloadVideoUseCase
 
             $this->executeSendFileToTelegram($download, $filePath, $fileSize);
         } catch (\Throwable $e) {
+            $this->logger->error($e->getMessage(), $e->getTrace());
+
             $chatId = $download->telegramUser->telegramId;
 
             $this->updateDownload->execute($download, new UpdateDownloadDto(
@@ -60,6 +64,25 @@ final readonly class DownloadVideoUseCase
 
     private function executeSendFileToTelegram(Download $download, string $filePath, int|null $fileSize): void
     {
+        $maxSize = $this->config->getMaxFileSize();
+
+        if ($fileSize !== null && $fileSize > $maxSize) {
+            $this->bot->sendMessage(
+                text: $this->translator->trans('file_too_large', [
+                    'size' => (int) ($fileSize / 1024 / 1024),
+                    'limit' => (int) ($maxSize / 1024 / 1024),
+                ]),
+                chat_id: $download->telegramUser->telegramId,
+            );
+
+            $this->updateDownload->execute($download, new UpdateDownloadDto(
+                status: DownloadStatus::Failed,
+                errorMessage: \sprintf('File too large: %d MB', (int) ($fileSize / 1024 / 1024)),
+            ));
+
+            return;
+        }
+
         $this->updateDownload->execute($download, new UpdateDownloadDto(
             status: DownloadStatus::Sending,
         ));
@@ -73,26 +96,20 @@ final readonly class DownloadVideoUseCase
         $chatId = $download->telegramUser->telegramId;
 
         try {
-            if ($fileSize !== null && $fileSize <= $this->config->getMaxFileSize()) {
-                $sentMessage = $this->bot->sendVideo(
-                    video: InputFile::make($file),
-                    chat_id: $chatId,
-                    caption: $this->translator->trans('video_caption', ['platform' => $download->platform]),
-                );
-            } else {
-                $sentMessage = $this->bot->sendDocument(
-                    document: InputFile::make($file),
-                    chat_id: $chatId,
-                    caption: $this->translator->trans('video_caption', ['platform' => $download->platform]),
-                );
-            }
+            $sentMessage = $this->bot->sendVideo(
+                video: InputFile::make($file),
+                chat_id: $chatId,
+                caption: $this->translator->trans('video_caption', ['platform' => $download->platform]),
+            );
+        } catch (\Throwable $e) {
+            $this->logger->error($e->getMessage(), $e->getTrace());
         } finally {
-            \fclose($file);
+            if (\is_resource($file)) {
+                \fclose($file);
+            }
         }
 
-        $messageType = $fileSize !== null && $fileSize <= $this->config->getMaxFileSize()
-            ? MessageType::Video
-            : MessageType::Document;
+        $messageType = MessageType::Video;
 
         $this->createMessage->execute(new CreateMessageDto(
             telegramUser: $download->telegramUser,
@@ -133,6 +150,7 @@ final readonly class DownloadVideoUseCase
 
     private function downloadVideo(string $url): string
     {
+        $this->logger->info('Downloading video from ' . $url);
         $downloadDir = $this->config->getDownloadDir();
 
         if (!\is_dir($downloadDir)) {
@@ -144,10 +162,10 @@ final readonly class DownloadVideoUseCase
 
         $command = [
             $ytDlpPath,
-            '--max-filesize', '50M',
+            '-f', 'best[height<=480]/bestvideo[height<=480]+bestaudio/best',
             '--no-playlist',
+            '--concurrent-fragments', '4',
             '-o', $outputTemplate,
-            '--merge-output-format', 'mp4',
             $url,
         ];
 
@@ -165,6 +183,8 @@ final readonly class DownloadVideoUseCase
         if ($files === false || $files === []) {
             throw new \RuntimeException('Downloaded file not found');
         }
+
+        $this->logger->info('Downloaded video to ' . $files[0]);
 
         return $files[0];
     }

@@ -18,12 +18,7 @@ final class SetWebhookCommand extends Command
 
     public function __invoke(Nutgram $bot, TelegramConfig $config): int
     {
-        $secret = $config->getWebhookSecret();
-
-        $bot->setWebhook(
-            url: $this->url,
-            secret_token: $secret !== '' ? $secret : null,
-        );
+        $bot->setWebhook(url: $this->url);
 
         $this->info("Webhook set to: {$this->url}");
 

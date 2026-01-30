@@ -12,7 +12,7 @@ use Cycle\Annotated\Annotation\Entity;
 use Cycle\Annotated\Annotation\Relation\BelongsTo;
 
 #[Entity(repository: MessageRepository::class, table: 'messages')]
-final class Message
+class Message
 {
     #[Column(type: 'primary')]
     public int $id;
@@ -20,7 +20,7 @@ final class Message
     #[BelongsTo(target: TelegramUser::class)]
     public TelegramUser $telegramUser;
 
-    #[Column(type: 'string', typecast: 'string')]
+    #[Column(type: 'string', typecast: MessageDirection::class)]
     public MessageDirection $direction;
 
     #[Column(type: 'bigInteger', nullable: true)]
@@ -29,7 +29,7 @@ final class Message
     #[Column(type: 'text', nullable: true)]
     public ?string $text = null;
 
-    #[Column(type: 'string', typecast: 'string')]
+    #[Column(type: 'string', typecast: MessageType::class)]
     public MessageType $type;
 
     #[BelongsTo(target: Download::class, nullable: true)]
