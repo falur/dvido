@@ -1,0 +1,15 @@
+{{ roadrunner_log_path }}/roadrunner.log
+{{ roadrunner_log_path }}/roadrunner.stdout.log
+{{ roadrunner_log_path }}/roadrunner.stderr.log {
+    daily
+    missingok
+    rotate 14
+    compress
+    delaycompress
+    notifempty
+    create 0644 {{ app_user }} {{ app_group }}
+    sharedscripts
+    postrotate
+        systemctl reload roadrunner > /dev/null 2>&1 || true
+    endscript
+}

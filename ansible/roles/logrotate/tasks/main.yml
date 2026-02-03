@@ -1,0 +1,40 @@
+---
+- name: Ensure logrotate is installed
+  ansible.builtin.apt:
+    name: logrotate
+    state: present
+  tags: logrotate
+
+- name: Create logrotate config for RoadRunner
+  ansible.builtin.template:
+    src: roadrunner.logrotate.j2
+    dest: /etc/logrotate.d/roadrunner
+    mode: "0644"
+  tags: logrotate
+
+- name: Create logrotate config for application logs
+  ansible.builtin.copy:
+    dest: /etc/logrotate.d/app-logs
+    content: |
+      {{ app_shared }}/logs/*.log {
+          daily
+          missingok
+          rotate 14
+          compress
+          delaycompress
+          notifempty
+          create 0644 {{ app_user }} {{ app_group }}
+          sharedscripts
+          postrotate
+              systemctl reload roadrunner > /dev/null 2>&1 || true
+          endscript
+      }
+    mode: "0644"
+  tags: logrotate
+
+- name: Test logrotate configuration
+  ansible.builtin.command:
+    cmd: logrotate --debug /etc/logrotate.d/roadrunner
+  changed_when: false
+  failed_when: false
+  tags: logrotate

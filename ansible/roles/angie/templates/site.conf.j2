@@ -1,0 +1,14 @@
+server {
+    listen 80;
+    listen 443 ssl;
+    server_name {{ domain }};
+
+    acme letsencrypt;
+
+    ssl_certificate $acme_cert_letsencrypt;
+    ssl_certificate_key $acme_cert_key_letsencrypt;
+
+    location / {
+        proxy_pass http://127.0.0.1:{{ app_port }};
+    }
+}

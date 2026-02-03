@@ -1,0 +1,83 @@
+---
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: yes
+    cache_valid_time: 3600
+  tags: common
+
+- name: Upgrade all packages
+  ansible.builtin.apt:
+    upgrade: safe
+  tags: common
+
+- name: Install common packages
+  ansible.builtin.apt:
+    name:
+      - htop
+      - mc
+      - curl
+      - wget
+      - git
+      - unzip
+      - vim
+      - nano
+      - net-tools
+      - software-properties-common
+      - apt-transport-https
+      - ca-certificates
+      - gnupg
+      - lsb-release
+      - acl
+      - python3-pip
+      - python3-venv
+    state: present
+  tags: common
+
+- name: Install UFW
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+  tags: common, firewall
+
+- name: Set UFW default policy to deny incoming
+  community.general.ufw:
+    direction: incoming
+    policy: deny
+  tags: common, firewall
+
+- name: Set UFW default policy to allow outgoing
+  community.general.ufw:
+    direction: outgoing
+    policy: allow
+  tags: common, firewall
+
+- name: Allow SSH through UFW
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+  tags: common, firewall
+
+- name: Allow HTTP through UFW
+  community.general.ufw:
+    rule: allow
+    port: "80"
+    proto: tcp
+  tags: common, firewall
+
+- name: Allow HTTPS through UFW
+  community.general.ufw:
+    rule: allow
+    port: "443"
+    proto: tcp
+  tags: common, firewall
+
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled
+  tags: common, firewall
+
+- name: Set timezone to Moscow
+  community.general.timezone:
+    name: Europe/Moscow
+  tags: common

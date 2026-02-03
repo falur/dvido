@@ -1,0 +1,82 @@
+---
+- name: Configure TG Video Downloader Bot Server
+  hosts: webservers
+  become: yes
+  gather_facts: yes
+
+  vars_files:
+    - ../group_vars/all.yml
+    - ../group_vars/vault.yml
+
+  pre_tasks:
+    - name: Display server information
+      ansible.builtin.debug:
+        msg: |
+          Configuring server: {{ inventory_hostname }}
+          OS: {{ ansible_facts["distribution"] }} {{ ansible_facts["distribution_version"] }}
+          Domain: {{ domain }}
+
+    - name: Verify minimum requirements
+      ansible.builtin.assert:
+        that:
+          - ansible_facts["distribution"] == "Ubuntu"
+          - ansible_facts["distribution_version"] is version('22.04', '>=')
+        fail_msg: "This playbook requires Ubuntu 22.04 or higher"
+
+  roles:
+    - role: common
+      tags: [common, base]
+
+    - role: php
+      tags: [php]
+
+    - role: postgresql
+      tags: [postgresql, database]
+
+    - role: redis
+      tags: [redis, cache]
+
+    - role: ytdlp
+      tags: [ytdlp, tools]
+
+    - role: angie
+      tags: [angie, webserver]
+
+    - role: app-structure
+      tags: [app-structure, app]
+
+    - role: logrotate
+      tags: [logrotate, logs]
+
+  post_tasks:
+    - name: Ensure all services are running
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        state: started
+        enabled: yes
+      loop:
+        - postgresql
+        - redis-server
+        - angie
+
+    - name: Display completion message
+      ansible.builtin.debug:
+        msg: |
+          =====================================================
+          Server configuration complete!
+
+          Domain: https://{{ domain }}
+
+          Services status:
+          - PostgreSQL: running
+          - Redis: running
+          - Angie: running
+
+          Application directory: {{ app_current }}
+
+          Next steps:
+          1. Deploy your application code to {{ app_current }}
+          2. Run database migrations
+          3. Configure RoadRunner and systemd service
+          4. Configure Telegram webhook
+          =====================================================

@@ -1,0 +1,16 @@
+---
+- name: Create application directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0755"
+  loop:
+    - "{{ app_root }}"
+    - "{{ app_current }}"
+    - "{{ app_shared }}"
+    - "{{ app_shared }}/logs"
+    - "{{ app_shared }}/runtime"
+    - "{{ app_releases }}"
+  tags: app-structure

@@ -1,0 +1,15 @@
+---
+# Copy this file to vault.yml and encrypt with ansible-vault
+# ansible-vault create group_vars/vault.yml
+
+# Database password
+vault_db_password: "your_secure_database_password"
+
+# Telegram Bot Token
+vault_telegram_bot_token: "your_telegram_bot_token"
+
+# Encrypter key for Spiral (base64 encoded, 32 bytes)
+vault_encrypter_key: "your_encrypter_key"
+
+# Optional: Additional secrets
+# vault_sentry_dsn: "your_sentry_dsn"

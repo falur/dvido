@@ -1,0 +1,93 @@
+---
+- name: Add Angie GPG key
+  ansible.builtin.apt_key:
+    url: https://angie.software/keys/angie-signing.gpg
+    state: present
+  tags: angie
+
+- name: Add Angie repository
+  ansible.builtin.apt_repository:
+    repo: "deb https://download.angie.software/angie/{{ ansible_facts['distribution'] | lower }}/{{ ansible_facts['distribution_version'] }} {{ ansible_facts['distribution_release'] }} main"
+    state: present
+    filename: angie
+  tags: angie
+
+- name: Install Angie
+  ansible.builtin.apt:
+    name: angie
+    state: present
+    update_cache: yes
+  tags: angie
+
+- name: Create Angie sites directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /etc/angie/sites-available
+    - /etc/angie/sites-enabled
+  tags: angie
+
+- name: Configure resolver in Angie
+  ansible.builtin.lineinfile:
+    path: /etc/angie/angie.conf
+    regexp: "^\\s*resolver "
+    line: "    resolver 127.0.0.53;"
+    insertafter: "^http {"
+  notify: restart angie
+  tags: angie
+
+- name: Configure ACME client in Angie
+  ansible.builtin.lineinfile:
+    path: /etc/angie/angie.conf
+    regexp: "^\\s*acme_client letsencrypt"
+    line: "    acme_client letsencrypt https://acme-v02.api.letsencrypt.org/directory;"
+    insertafter: "^\\s*resolver"
+  notify: restart angie
+  tags: angie
+
+- name: Configure Angie main config to include sites-enabled
+  ansible.builtin.lineinfile:
+    path: /etc/angie/angie.conf
+    regexp: "^\\s*include /etc/angie/sites-enabled"
+    line: "    include /etc/angie/sites-enabled/*;"
+    insertafter: "^\\s*acme_client"
+  notify: restart angie
+  tags: angie
+
+- name: Remove default Angie site
+  ansible.builtin.file:
+    path: /etc/angie/sites-enabled/default
+    state: absent
+  notify: restart angie
+  tags: angie
+
+- name: Create site configuration
+  ansible.builtin.template:
+    src: site.conf.j2
+    dest: "/etc/angie/sites-available/{{ domain }}.conf"
+    mode: "0644"
+  notify: restart angie
+  tags: angie
+
+- name: Enable site configuration
+  ansible.builtin.file:
+    src: "/etc/angie/sites-available/{{ domain }}.conf"
+    dest: "/etc/angie/sites-enabled/{{ domain }}.conf"
+    state: link
+  notify: restart angie
+  tags: angie
+
+- name: Test Angie configuration
+  ansible.builtin.command:
+    cmd: angie -t
+  changed_when: false
+  tags: angie
+
+- name: Ensure Angie is started and enabled
+  ansible.builtin.systemd:
+    name: angie
+    state: started
+    enabled: yes
+  tags: angie

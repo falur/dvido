@@ -1,0 +1,53 @@
+---
+- name: Install Redis
+  ansible.builtin.apt:
+    name: redis-server
+    state: present
+  tags: redis
+
+- name: Configure Redis to bind to localhost
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: "^bind"
+    line: "bind {{ redis_bind }}"
+  notify: restart redis
+  tags: redis
+
+- name: Configure Redis port
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: "^port"
+    line: "port {{ redis_port }}"
+  notify: restart redis
+  tags: redis
+
+- name: Configure Redis supervised by systemd
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: "^supervised"
+    line: "supervised systemd"
+  notify: restart redis
+  tags: redis
+
+- name: Configure Redis maxmemory
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: "^#?maxmemory "
+    line: "maxmemory 256mb"
+  notify: restart redis
+  tags: redis
+
+- name: Configure Redis maxmemory-policy
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: "^#?maxmemory-policy"
+    line: "maxmemory-policy allkeys-lru"
+  notify: restart redis
+  tags: redis
+
+- name: Ensure Redis is started and enabled
+  ansible.builtin.systemd:
+    name: redis-server
+    state: started
+    enabled: yes
+  tags: redis

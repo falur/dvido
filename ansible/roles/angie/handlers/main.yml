@@ -1,0 +1,10 @@
+---
+- name: restart angie
+  ansible.builtin.systemd:
+    name: angie
+    state: restarted
+
+- name: reload angie
+  ansible.builtin.systemd:
+    name: angie
+    state: reloaded

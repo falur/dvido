@@ -1,0 +1,52 @@
+---
+# Domain settings
+domain: "your-domain.com"
+
+# Paths
+app_root: /home/www-data/app
+app_current: "{{ app_root }}/current"
+app_shared: "{{ app_root }}/shared"
+app_releases: "{{ app_root }}/releases"
+roadrunner_log_path: "{{ app_shared }}/logs"
+
+# User settings
+app_user: www-data
+app_group: www-data
+
+# Application port (RoadRunner)
+app_port: 8080
+
+# PHP settings
+php_version: "8.5"
+php_packages:
+  - "php{{ php_version }}-common"
+  - "php{{ php_version }}-cli"
+  - "php{{ php_version }}-fpm"
+  - "php{{ php_version }}-mbstring"
+  - "php{{ php_version }}-xml"
+  - "php{{ php_version }}-curl"
+  - "php{{ php_version }}-zip"
+  - "php{{ php_version }}-pgsql"
+  - "php{{ php_version }}-intl"
+  - "php{{ php_version }}-bcmath"
+  - "php{{ php_version }}-sockets"
+  - "php{{ php_version }}-redis"
+
+# PostgreSQL settings
+postgresql_version: "18"
+db_name: tg_video_bot
+db_user: tg_video_bot
+
+# Redis settings
+redis_bind: 127.0.0.1
+redis_port: 6379
+
+# UFW allowed ports
+ufw_allowed_ports:
+  - "22"
+  - "80"
+  - "443"
+
+# Application environment
+app_env: production
+app_debug: "false"
