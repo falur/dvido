@@ -1,29 +1,24 @@
 ---
-- name: Ensure pipx and ffmpeg are installed
+- name: Ensure ffmpeg is installed
   ansible.builtin.apt:
     name:
-      - pipx
       - ffmpeg
     state: present
   tags: ytdlp
 
-- name: Ensure pipx path is configured for root
-  ansible.builtin.command:
-    cmd: pipx ensurepath
-  changed_when: false
-  tags: ytdlp
-
-- name: Install yt-dlp via pipx
-  ansible.builtin.command:
-    cmd: pipx install yt-dlp
-    creates: /root/.local/bin/yt-dlp
-  tags: ytdlp
-
-- name: Ensure yt-dlp is in PATH via symlink
+- name: Remove old yt-dlp (symlink or file)
   ansible.builtin.file:
-    src: /root/.local/bin/yt-dlp
+    path: /usr/local/bin/yt-dlp
+    state: absent
+  tags: ytdlp
+
+- name: Download yt-dlp standalone binary
+  ansible.builtin.get_url:
+    url: https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp
     dest: /usr/local/bin/yt-dlp
-    state: link
+    mode: "0755"
+    owner: root
+    group: root
   tags: ytdlp
 
 - name: Create yt-dlp config directory

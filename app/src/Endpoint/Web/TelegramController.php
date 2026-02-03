@@ -18,7 +18,7 @@ final class TelegramController
         private readonly ResponseWrapper $response,
     ) {}
 
-    #[Route(route: '/api/telegram/webhook', name: 'telegram.webhook', methods: ['POST'])]
+    #[Route(route: '/api/telegram/webhook', name: 'telegram.webhook', methods: ['POST', 'GET'])]
     public function webhook(ServerRequestInterface $request, Nutgram $bot): ResponseInterface
     {
         $body = (string) $request->getBody();

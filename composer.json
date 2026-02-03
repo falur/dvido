@@ -9,7 +9,7 @@
         "source": "https://github.com/spiral/app"
     },
     "require": {
-        "php": "8.5",
+        "php": "^8.5",
         "ext-mbstring": "*",
         "ext-sockets": "*",
         "illuminate/collections": "8 - 12",

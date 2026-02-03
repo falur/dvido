@@ -32,6 +32,7 @@
       ansible.builtin.shell: |
         rsync -az --delete \
           --exclude='.git' \
+          --exclude='.cloude' \
           --exclude='.idea' \
           --exclude='.env' \
           --exclude='.env.*' \
@@ -68,7 +69,14 @@
       loop:
         - "{{ app_shared }}"
         - "{{ app_shared }}/runtime"
-        - "{{ app_shared }}/logs"
+        - "{{ app_shared }}/runtime/logs"
+
+    - name: Fix app directory permissions
+      ansible.builtin.file:
+        path: "{{ app_root }}"
+        owner: "{{ app_user }}"
+        group: "{{ app_group }}"
+        recurse: true
 
     - name: Remove runtime directory if exists
       ansible.builtin.file:
@@ -152,11 +160,12 @@
         dest: /etc/systemd/system/rr.service
         content: |
           [Unit]
-          Description=RoadRunner Application Server
-          After=network.target postgresql.service redis.service
+          Description=High-performance PHP application server
+          Documentation=https://docs.roadrunner.dev/
 
           [Service]
-          ExecStart=/usr/local/bin/rr serve -c /var/www/.rr.yaml
+          WorkingDirectory={{ current_path }}
+          ExecStart={{ current_path }}/rr serve -c {{ current_path }}/.rr.yaml
 
           Type=notify
 
@@ -171,13 +180,6 @@
 
           User={{ app_user }}
           Group={{ app_group }}
-          WorkingDirectory={{ current_path }}
-          ExecStart={{ current_path }}/rr serve -c {{ current_path }}/.rr.yaml
-          ExecReload=/bin/kill -USR1 $MAINPID
-          Restart=always
-          RestartSec=5
-          StandardOutput=append:{{ roadrunner_log_path }}/roadrunner.log
-          StandardError=append:{{ roadrunner_log_path }}/roadrunner-error.log
 
           [Install]
           WantedBy=default.target
@@ -191,19 +193,19 @@
 
     - name: Stop RoadRunner service
       ansible.builtin.systemd:
-        name: roadrunner
+        name: rr
         state: stopped
       ignore_errors: true
 
     - name: Start RoadRunner service
       ansible.builtin.systemd:
-        name: roadrunner
+        name: rr
         state: started
         enabled: true
 
     - name: Clean up old releases (keep last 5)
       ansible.builtin.shell: |
-        cd {{ app_releases }} && ls -1dt */ | tail -n +6 | xargs -r rm -rf
+        cd {{ app_releases }} && ls -1dt */ | tail -n +6 | while read dir; do rm -rf "{{ app_releases }}/${dir}"; done
       args:
         executable: /bin/bash
       changed_when: false
