@@ -8,7 +8,6 @@
     mode: "0755"
   loop:
     - "{{ app_root }}"
-    - "{{ app_current }}"
     - "{{ app_shared }}"
     - "{{ app_shared }}/logs"
     - "{{ app_shared }}/runtime"

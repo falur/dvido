@@ -1,0 +1,18 @@
+[Unit]
+Description=RoadRunner Application Server
+After=network.target postgresql.service redis.service
+
+[Service]
+Type=simple
+User={{ app_user }}
+Group={{ app_group }}
+WorkingDirectory={{ app_root }}/current
+ExecStart={{ app_root }}/current/rr serve -c {{ app_shared }}/.rr.yaml
+ExecReload=/bin/kill -USR1 $MAINPID
+Restart=always
+RestartSec=5
+StandardOutput=append:{{ roadrunner_log_path }}/roadrunner.log
+StandardError=append:{{ roadrunner_log_path }}/roadrunner-error.log
+
+[Install]
+WantedBy=multi-user.target

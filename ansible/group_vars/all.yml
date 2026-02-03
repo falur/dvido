@@ -4,7 +4,6 @@ domain: "your-domain.com"
 
 # Paths
 app_root: /home/www-data/app
-app_current: "{{ app_root }}/current"
 app_shared: "{{ app_root }}/shared"
 app_releases: "{{ app_root }}/releases"
 roadrunner_log_path: "{{ app_shared }}/logs"

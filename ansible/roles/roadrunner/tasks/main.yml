@@ -1,0 +1,23 @@
+---
+- name: Create RoadRunner systemd service
+  ansible.builtin.template:
+    src: roadrunner.service.j2
+    dest: /etc/systemd/system/roadrunner.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Create RoadRunner production config
+  ansible.builtin.template:
+    src: rr.yaml.j2
+    dest: "{{ app_shared }}/.rr.yaml"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0644"
+
+- name: Enable RoadRunner service
+  ansible.builtin.systemd:
+    name: roadrunner
+    enabled: true
+    daemon_reload: true

@@ -1,0 +1,136 @@
+---
+- name: Deploy application
+  hosts: webservers
+  become: true
+
+  vars_files:
+    - ../group_vars/all.yml
+    - ../group_vars/vault.yml
+
+  vars:
+    release_folder: "{{ lookup('pipe', 'date +%d_%m_%y__%H_%M_%S') }}"
+    release_path: "{{ app_releases }}/{{ release_folder }}"
+    current_path: "{{ app_root }}/current"
+    roadrunner_version: "2024.3.5"
+    roadrunner_binary: "{{ current_path }}/rr"
+
+  tasks:
+    - name: Create release directory
+      ansible.builtin.file:
+        path: "{{ release_path }}"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_group }}"
+        mode: "0755"
+
+    - name: Sync application files
+      ansible.posix.synchronize:
+        src: "{{ playbook_dir }}/../../"
+        dest: "{{ release_path }}/"
+        delete: true
+        recursive: true
+        rsync_opts:
+          - "--exclude=.git"
+          - "--exclude=.idea"
+          - "--exclude=.env"
+          - "--exclude=.env.*"
+          - "--exclude=runtime"
+          - "--exclude=vendor"
+          - "--exclude=ansible"
+          - "--exclude=.rr.yaml"
+          - "--exclude=rr"
+      become: false
+
+    - name: Set ownership for release directory
+      ansible.builtin.file:
+        path: "{{ release_path }}"
+        owner: "{{ app_user }}"
+        group: "{{ app_group }}"
+        recurse: true
+
+    - name: Create .env file from template
+      ansible.builtin.template:
+        src: ../templates/env.j2
+        dest: "{{ release_path }}/.env"
+        owner: "{{ app_user }}"
+        group: "{{ app_group }}"
+        mode: "0640"
+
+    - name: Remove runtime directory if exists
+      ansible.builtin.file:
+        path: "{{ release_path }}/runtime"
+        state: absent
+
+    - name: Create symlink to shared runtime
+      ansible.builtin.file:
+        src: "{{ app_shared }}/runtime"
+        dest: "{{ release_path }}/runtime"
+        state: link
+        owner: "{{ app_user }}"
+        group: "{{ app_group }}"
+
+    - name: Install composer dependencies
+      ansible.builtin.command:
+        cmd: composer install --optimize-autoloader --no-dev --no-interaction
+        chdir: "{{ release_path }}"
+      become: true
+      become_user: "{{ app_user }}"
+      environment:
+        COMPOSER_ALLOW_SUPERUSER: "1"
+
+    - name: Update current symlink
+      ansible.builtin.file:
+        src: "{{ release_path }}"
+        dest: "{{ current_path }}"
+        state: link
+        force: true
+        owner: "{{ app_user }}"
+        group: "{{ app_group }}"
+
+    - name: Download RoadRunner binary
+      ansible.builtin.get_url:
+        url: "https://github.com/roadrunner-server/roadrunner/releases/download/v{{ roadrunner_version }}/roadrunner-{{ roadrunner_version }}-linux-amd64.tar.gz"
+        dest: "/tmp/roadrunner.tar.gz"
+        mode: "0644"
+
+    - name: Extract RoadRunner binary
+      ansible.builtin.unarchive:
+        src: "/tmp/roadrunner.tar.gz"
+        dest: "/tmp"
+        remote_src: true
+
+    - name: Move RoadRunner binary to current
+      ansible.builtin.copy:
+        src: "/tmp/roadrunner-{{ roadrunner_version }}-linux-amd64/rr"
+        dest: "{{ roadrunner_binary }}"
+        remote_src: true
+        owner: "{{ app_user }}"
+        group: "{{ app_group }}"
+        mode: "0755"
+
+    - name: Clean up RoadRunner temp files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "/tmp/roadrunner.tar.gz"
+        - "/tmp/roadrunner-{{ roadrunner_version }}-linux-amd64"
+
+    - name: Stop RoadRunner service
+      ansible.builtin.systemd:
+        name: roadrunner
+        state: stopped
+      ignore_errors: true
+
+    - name: Start RoadRunner service
+      ansible.builtin.systemd:
+        name: roadrunner
+        state: started
+        enabled: true
+
+    - name: Clean up old releases (keep last 5)
+      ansible.builtin.shell: |
+        cd {{ app_releases }} && ls -1dt */ | tail -n +6 | xargs -r rm -rf
+      args:
+        executable: /bin/bash
+      changed_when: false
