@@ -8,13 +8,18 @@
     - ../group_vars/vault.yml
 
   vars:
-    release_folder: "{{ lookup('pipe', 'date +%d_%m_%y__%H_%M_%S') }}"
-    release_path: "{{ app_releases }}/{{ release_folder }}"
     current_path: "{{ app_root }}/current"
-    roadrunner_version: "2024.3.5"
     roadrunner_binary: "{{ current_path }}/rr"
 
   tasks:
+    - name: Set release folder name
+      ansible.builtin.set_fact:
+        release_folder: "{{ lookup('pipe', 'date +%d_%m_%y__%H_%M_%S') }}"
+
+    - name: Set release path
+      ansible.builtin.set_fact:
+        release_path: "{{ app_releases }}/{{ release_folder }}"
+
     - name: Create release directory
       ansible.builtin.file:
         path: "{{ release_path }}"
@@ -24,21 +29,18 @@
         mode: "0755"
 
     - name: Sync application files
-      ansible.posix.synchronize:
-        src: "{{ playbook_dir }}/../../"
-        dest: "{{ release_path }}/"
-        delete: true
-        recursive: true
-        rsync_opts:
-          - "--exclude=.git"
-          - "--exclude=.idea"
-          - "--exclude=.env"
-          - "--exclude=.env.*"
-          - "--exclude=runtime"
-          - "--exclude=vendor"
-          - "--exclude=ansible"
-          - "--exclude=.rr.yaml"
-          - "--exclude=rr"
+      ansible.builtin.shell: |
+        rsync -az --delete \
+          --exclude='.git' \
+          --exclude='.idea' \
+          --exclude='.env' \
+          --exclude='.env.*' \
+          --exclude='runtime' \
+          --exclude='vendor' \
+          --exclude='ansible' \
+          --exclude='rr' \
+          {{ playbook_dir }}/../../ {{ ansible_user }}@{{ ansible_host }}:{{ release_path }}/
+      delegate_to: localhost
       become: false
 
     - name: Set ownership for release directory
@@ -56,6 +58,18 @@
         group: "{{ app_group }}"
         mode: "0640"
 
+    - name: Ensure shared directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_group }}"
+        mode: "0755"
+      loop:
+        - "{{ app_shared }}"
+        - "{{ app_shared }}/runtime"
+        - "{{ app_shared }}/logs"
+
     - name: Remove runtime directory if exists
       ansible.builtin.file:
         path: "{{ release_path }}/runtime"
@@ -71,12 +85,19 @@
 
     - name: Install composer dependencies
       ansible.builtin.command:
-        cmd: composer install --optimize-autoloader --no-dev --no-interaction
+        cmd: composer install --optimize-autoloader --no-interaction
         chdir: "{{ release_path }}"
       become: true
       become_user: "{{ app_user }}"
       environment:
         COMPOSER_ALLOW_SUPERUSER: "1"
+
+    - name: Run database migrations
+      ansible.builtin.command:
+        cmd: php app.php migrate --no-interaction
+        chdir: "{{ release_path }}"
+      become: true
+      become_user: "{{ app_user }}"
 
     - name: Update current symlink
       ansible.builtin.file:
@@ -86,6 +107,16 @@
         force: true
         owner: "{{ app_user }}"
         group: "{{ app_group }}"
+
+    - name: Get latest RoadRunner version
+      ansible.builtin.uri:
+        url: https://api.github.com/repos/roadrunner-server/roadrunner/releases/latest
+        return_content: true
+      register: rr_latest_release
+
+    - name: Set RoadRunner version
+      ansible.builtin.set_fact:
+        roadrunner_version: "{{ rr_latest_release.json.tag_name | regex_replace('^v', '') }}"
 
     - name: Download RoadRunner binary
       ansible.builtin.get_url:
@@ -115,6 +146,48 @@
       loop:
         - "/tmp/roadrunner.tar.gz"
         - "/tmp/roadrunner-{{ roadrunner_version }}-linux-amd64"
+
+    - name: Create RoadRunner systemd service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/rr.service
+        content: |
+          [Unit]
+          Description=RoadRunner Application Server
+          After=network.target postgresql.service redis.service
+
+          [Service]
+          ExecStart=/usr/local/bin/rr serve -c /var/www/.rr.yaml
+
+          Type=notify
+
+          # Prevent systemd from terminating the worker processes
+          KillMode=mixed
+
+          # Adjust this to the value in jobs.pool.destroy_timeout
+          TimeoutStopSec=30
+
+          Restart=always
+          RestartSec=30
+
+          User={{ app_user }}
+          Group={{ app_group }}
+          WorkingDirectory={{ current_path }}
+          ExecStart={{ current_path }}/rr serve -c {{ current_path }}/.rr.yaml
+          ExecReload=/bin/kill -USR1 $MAINPID
+          Restart=always
+          RestartSec=5
+          StandardOutput=append:{{ roadrunner_log_path }}/roadrunner.log
+          StandardError=append:{{ roadrunner_log_path }}/roadrunner-error.log
+
+          [Install]
+          WantedBy=default.target
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
 
     - name: Stop RoadRunner service
       ansible.builtin.systemd:
