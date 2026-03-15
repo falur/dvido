@@ -14,11 +14,26 @@ Simple in-bot admin panel for viewing users, their messages, and downloads with 
 
 ## Entry Point
 
-- Command: `/admin`
+- Command: `/admin` (registered without `.description()` to hide from public command list)
 - Route registered in `routes.php` inside a group with `AdminMiddleware`
-- Callback queries matching `admin:{action}` also in the same middleware group
+- Callback queries matching `admin:*` also in the same middleware group
+
+### Route Registration
+
+```php
+$bot->group(function (Nutgram $bot): void {
+    $bot->onCommand('admin', AdminCommandHandler::class);
+    $bot->onCallbackQueryData('admin:users:{page}', AdminCallbackHandler::class);
+    $bot->onCallbackQueryData('admin:user:{userId}', AdminCallbackHandler::class);
+    $bot->onCallbackQueryData('admin:user_msgs:{userId}:{page}', AdminCallbackHandler::class);
+    $bot->onCallbackQueryData('admin:user_dls:{userId}:{page}', AdminCallbackHandler::class);
+    $bot->onCallbackQueryData('admin:menu', AdminCallbackHandler::class);
+})->middleware(AdminMiddleware::class);
+```
 
 ## Screens
+
+**Note:** `{userId}` in all callback data refers to the internal database primary key (`TelegramUser.id`), NOT `TelegramUser.telegramId`. This keeps callback data short and consistent with existing patterns (e.g., `media:{id}:{type}` uses `Download.id`). Telegram callback_data has a 64-byte limit; with internal PKs all callbacks stay well within this limit.
 
 ### 1. Main Menu (`/admin` command)
 
@@ -44,11 +59,13 @@ Simple in-bot admin panel for viewing users, their messages, and downloads with 
   ```
 - Inline buttons: `[Сообщения]` (`admin:user_msgs:{userId}:0`) + `[Скачивания]` (`admin:user_dls:{userId}:0`)
 - Navigation: `[↩ К списку]` (`admin:users:0`)
+- Note: "Back to list" resets to page 0 — acceptable trade-off for simplicity
 
 ### 4a. User Messages (`admin:user_msgs:{userId}:{page}`)
 
 - Text: list of 10 messages, each line: `[→/←] Type | text (truncated to 50 chars) | date`
   - `→` = Incoming, `←` = Outgoing
+  - Type shown from MessageType enum (Text, Video, Command, etc.)
 - Ordered by `created_at DESC`
 - Navigation: `[← Назад]` / `[Вперёд →]` + `[↩ К пользователю]` (`admin:user:{userId}`)
 
@@ -65,7 +82,7 @@ Simple in-bot admin panel for viewing users, their messages, and downloads with 
 | File | Purpose |
 |------|---------|
 | `app/src/Endpoint/Telegram/Handler/AdminCommandHandler.php` | Handles `/admin` command, sends main menu |
-| `app/src/Endpoint/Telegram/Handler/AdminCallbackHandler.php` | Handles all `admin:*` callbacks, routes to private methods |
+| `app/src/Endpoint/Telegram/Handler/AdminCallbackHandler.php` | Handles all `admin:*` callbacks via `__invoke`, routes by parsing callback prefix to private methods. Kept as single class for cohesion — these screens form one navigation flow. |
 | `app/src/Endpoint/Telegram/Middleware/AdminMiddleware.php` | Checks sender against `ADMIN_IDS` |
 
 ### Modified Files
@@ -76,6 +93,9 @@ Simple in-bot admin panel for viewing users, their messages, and downloads with 
 | `app/config/telegram.php` | Add `adminIds` config key |
 | `app/src/Application/Config/TelegramConfig.php` | Add `getAdminIds()` method |
 | `.env.example` | Add `ADMIN_IDS` variable |
+| `app/src/Repository/TelegramUserRepository.php` | Add `findPaginated(int $limit, int $offset)` and `count()` methods |
+| `app/src/Repository/MessageRepository.php` | Add `findByUserPaginated(int $userId, int $limit, int $offset)` and `countByUser(int $userId)` |
+| `app/src/Repository/DownloadRepository.php` | Add `findByUserPaginated(int $userId, int $limit, int $offset)` and `countByUser(int $userId)` |
 
 ### Callback Data Format
 
@@ -91,17 +111,24 @@ All admin callbacks use the prefix `admin:` followed by action and parameters se
 
 - All navigation via `editMessageText` — no new messages created, the original message is updated in place
 - The `/admin` command sends a new message (since it's a command, not a callback)
+- **Every callback handler path must call `$bot->answerCallbackQuery()`** to dismiss the loading spinner
 - Pagination buttons shown conditionally (no "Назад" on first page, no "Вперёд" on last)
 - Texts are hardcoded in Russian (no Translator usage for admin panel)
 
+### Error Handling
+
+- If a user/message/download lookup returns null (stale callback data), respond with `$bot->answerCallbackQuery(text: 'Не найдено')` and do not update the message
+- If the users/messages/downloads list is empty, show a text like "Нет данных" with only the back button
+
 ### Database Queries
 
-No new Use Cases — queries are simple enough to live in the handler:
+Pagination methods added to existing repositories (not raw queries in handlers):
 
-- Users list: `SELECT * FROM telegram_users ORDER BY created_at DESC LIMIT 10 OFFSET ?` + `COUNT(*)`
-- User messages: Cycle Select on `messages` WHERE `telegram_user_id = ?` ORDER BY `created_at DESC` with limit/offset
-- User downloads: Cycle Select on `downloads` WHERE `telegram_user_id = ?` ORDER BY `created_at DESC` with limit/offset
-- Counts for user detail card: `COUNT(*)` on messages and downloads for the user
+- `TelegramUserRepository::findPaginated(int $limit, int $offset): array` + `count(): int`
+- `MessageRepository::findByUserPaginated(int $userId, int $limit, int $offset): array` + `countByUser(int $userId): int`
+- `DownloadRepository::findByUserPaginated(int $userId, int $limit, int $offset): array` + `countByUser(int $userId): int`
+
+All queries ordered by `created_at DESC`.
 
 ## Testing
 
