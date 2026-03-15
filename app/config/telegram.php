@@ -20,5 +20,8 @@ return [
         new Platform(name: 'tiktok', pattern: '#tiktok\.com#i', label: 'TikTok', mediaType: MediaType::Video),
         new Platform(name: 'instagram', pattern: '#instagram\.com/(reels?|p)/#i', label: 'Instagram Reels', mediaType: MediaType::Video),
         new Platform(name: 'rutube', pattern: '#rutube\.ru/video/#i', label: 'Rutube', mediaType: MediaType::Video),
+        new Platform(name: 'soundcloud', pattern: '#soundcloud\.com/#i', label: 'SoundCloud', mediaType: MediaType::Audio),
+        new Platform(name: 'vimeo', pattern: '#vimeo\.com/#i', label: 'Vimeo', mediaType: MediaType::Video),
+        new Platform(name: 'bandcamp', pattern: '#[a-z0-9-]+\.bandcamp\.com/#i', label: 'Bandcamp', mediaType: MediaType::Audio),
     ],
 ];
