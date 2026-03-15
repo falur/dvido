@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\Config;
 
+use App\Enum\MediaType;
+
 final readonly class Platform
 {
     /**
@@ -13,5 +15,6 @@ final readonly class Platform
         public string $name,
         public string $pattern,
         public string $label,
+        public ?MediaType $mediaType = null,
     ) {}
 }

@@ -30,6 +30,10 @@ final class UpdateDownloadUseCase
             $download->completedAt = $dto->completedAt;
         }
 
+        if ($dto->mediaType !== null) {
+            $download->mediaType = $dto->mediaType;
+        }
+
         $this->entityManager->persist($download);
         $this->entityManager->run();
 

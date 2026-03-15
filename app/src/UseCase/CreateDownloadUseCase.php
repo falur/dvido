@@ -20,6 +20,7 @@ final class CreateDownloadUseCase
         $download->telegramUser = $dto->telegramUser;
         $download->url = $dto->url;
         $download->platform = $dto->platform;
+        $download->mediaType = $dto->mediaType;
 
         $this->entityManager->persist($download);
         $this->entityManager->run();

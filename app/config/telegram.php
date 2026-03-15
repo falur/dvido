@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Application\Config\Platform;
+use App\Enum\MediaType;
 
 return [
     'botToken' => env('TELEGRAM_BOT_TOKEN', ''),
@@ -11,11 +12,15 @@ return [
     'downloadDir' => directory('runtime') . 'downloads',
     'maxFileSize' => 50 * 1024 * 1024, // 50 MB
 
+    // IMPORTANT: Order matters! More specific patterns MUST come before general ones.
+    // Audio-specific patterns (music.youtube.com) must precede general (youtube.com).
     'platforms' => [
-        new Platform(name: 'youtube', pattern: '#(youtube\.com|youtu\.be)#i', label: 'YouTube'),
-        new Platform(name: 'tiktok', pattern: '#tiktok\.com#i', label: 'TikTok'),
-        new Platform(name: 'instagram', pattern: '#instagram\.com/(reel|p)/#i', label: 'Instagram Reels'),
-        new Platform(name: 'vk', pattern: '#vk\.com/video#i', label: 'VK Video'),
-        new Platform(name: 'rutube', pattern: '#rutube\.ru/video/#i', label: 'Rutube'),
+        new Platform(name: 'youtube_music', pattern: '#music\.youtube\.com#i', label: 'YouTube Music', mediaType: MediaType::Audio),
+        new Platform(name: 'vk_audio', pattern: '#vk\.com/(audio|music)#i', label: 'VK Музыка', mediaType: MediaType::Audio),
+        new Platform(name: 'youtube', pattern: '#(youtube\.com|youtu\.be)#i', label: 'YouTube', mediaType: null),
+        new Platform(name: 'vk', pattern: '#vk\.com/video#i', label: 'VK Video', mediaType: null),
+        new Platform(name: 'tiktok', pattern: '#tiktok\.com#i', label: 'TikTok', mediaType: MediaType::Video),
+        new Platform(name: 'instagram', pattern: '#instagram\.com/(reels?|p)/#i', label: 'Instagram Reels', mediaType: MediaType::Video),
+        new Platform(name: 'rutube', pattern: '#rutube\.ru/video/#i', label: 'Rutube', mediaType: MediaType::Video),
     ],
 ];

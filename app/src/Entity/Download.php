@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Enum\DownloadStatus;
+use App\Enum\MediaType;
 use App\Repository\DownloadRepository;
 use Cycle\Annotated\Annotation\Column;
 use Cycle\Annotated\Annotation\Entity;
@@ -25,6 +26,9 @@ class Download
 
     #[Column(type: 'string')]
     public string $platform;
+
+    #[Column(type: 'string', nullable: true, typecast: MediaType::class)]
+    public ?MediaType $mediaType = null;
 
     #[Column(type: 'string', typecast: DownloadStatus::class)]
     public DownloadStatus $status = DownloadStatus::Pending;
