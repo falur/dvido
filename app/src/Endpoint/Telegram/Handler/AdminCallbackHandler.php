@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Endpoint\Telegram\Handler;
 
+use App\Application\Config\TelegramConfig;
 use App\Repository\DownloadRepository;
 use App\Repository\MessageRepository;
 use App\Repository\TelegramUserRepository;
@@ -16,6 +17,7 @@ final readonly class AdminCallbackHandler
     private const int PER_PAGE = 10;
 
     public function __construct(
+        private TelegramConfig $config,
         private TelegramUserRepository $userRepository,
         private MessageRepository $messageRepository,
         private DownloadRepository $downloadRepository,
@@ -23,6 +25,11 @@ final readonly class AdminCallbackHandler
 
     public function __invoke(Nutgram $bot): void
     {
+        if (!\in_array($bot->user()?->id, $this->config->getAdminIds(), true)) {
+            $bot->answerCallbackQuery();
+            return;
+        }
+
         $data = $bot->callbackQuery()?->data;
 
         if ($data === null) {
