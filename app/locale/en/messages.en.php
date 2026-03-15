@@ -29,4 +29,7 @@ TEXT,
     'download_failed' => 'Failed to download. Please try again later.',
     'file_too_large' => 'The file is too large ({size} MB). Telegram allows files up to {limit} MB.',
     'fallback_hint' => 'Please send me a URL to download. Use /start to see supported platforms.',
+    'vk_auth_required' => 'To download audio from VK, please authorize your VK account.',
+    'vk_auth_button' => '🔑 Login via VK',
+    'vk_token_expired' => 'Your VK authorization has expired. Please re-authorize.',
 ];
