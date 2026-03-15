@@ -15,6 +15,8 @@ use App\Endpoint\Job\DownloadVkAudioPayload;
 use App\Enum\MediaType;
 use App\Enum\MessageDirection;
 use App\Enum\MessageType;
+use App\Enum\DownloadStatus;
+use App\Repository\DownloadRepository;
 use App\Service\VkAudioService;
 use App\UseCase\CreateDownloadUseCase;
 use App\UseCase\CreateMessageUseCase;
@@ -22,9 +24,11 @@ use App\UseCase\Dto\CreateDownloadDto;
 use App\UseCase\Dto\CreateMessageDto;
 use App\UseCase\RegisterTelegramUserUseCase;
 use App\UseCase\ResolveMediaPlatformUseCase;
+use Cycle\ORM\EntityManagerInterface;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
+use Spiral\Encrypter\EncrypterInterface;
 use Spiral\Queue\QueueInterface;
 use Spiral\Translator\TranslatorInterface;
 
@@ -39,6 +43,9 @@ final readonly class UrlMessageHandler
         private TranslatorInterface $translator,
         private TelegramConfig $telegramConfig,
         private VkAudioService $vkAudioService,
+        private EncrypterInterface $encrypter,
+        private EntityManagerInterface $entityManager,
+        private DownloadRepository $downloadRepository,
     ) {}
 
     public function __invoke(Nutgram $bot, string $url): void
@@ -59,6 +66,12 @@ final readonly class UrlMessageHandler
             telegramMessageId: $message->message_id,
             text: $message->text,
         ));
+
+        // Handle VK OAuth token URL (user sends blank.html URL with access_token)
+        if (\str_contains($url, 'oauth.vk.com/blank.html')) {
+            $this->handleVkToken($bot, $url, $telegramUser);
+            return;
+        }
 
         $resolved = $this->resolveMediaPlatform->execute($url);
 
@@ -137,6 +150,46 @@ final readonly class UrlMessageHandler
                         ),
                     ),
             );
+        }
+    }
+
+    private function handleVkToken(Nutgram $bot, string $url, \App\Entity\TelegramUser $telegramUser): void
+    {
+        // Also check the full message text — Telegram may split URL at #
+        $fullText = $bot->message()?->text ?? $url;
+
+        try {
+            $accessToken = $this->vkAudioService->parseTokenFromUrl($fullText);
+        } catch (\RuntimeException) {
+            $bot->sendMessage(text: $this->translator->trans('vk_token_invalid'));
+            return;
+        }
+
+        // Encrypt and save token
+        $telegramUser->vkAccessToken = $this->encrypter->encrypt($accessToken);
+        $this->entityManager->persist($telegramUser);
+        $this->entityManager->run();
+
+        // Find and queue pending VK audio downloads for this user
+        $pendingDownloads = $this->downloadRepository->select()
+            ->where('telegramUser.id', $telegramUser->id)
+            ->where('platform', 'vk_audio')
+            ->where('status', DownloadStatus::Pending->value)
+            ->fetchAll();
+
+        $queuedCount = 0;
+        foreach ($pendingDownloads as $download) {
+            $this->queue->push(
+                DownloadVkAudioJob::class,
+                new DownloadVkAudioPayload($download->id)->toArray(),
+            );
+            $queuedCount++;
+        }
+
+        if ($queuedCount > 0) {
+            $bot->sendMessage(text: $this->translator->trans('vk_auth_success_with_downloads', ['count' => $queuedCount]));
+        } else {
+            $bot->sendMessage(text: $this->translator->trans('vk_auth_success'));
         }
     }
 }
