@@ -16,6 +16,7 @@ final class TelegramConfig extends InjectableConfig
         'downloadDir' => '',
         'maxFileSize' => 50 * 1024 * 1024,
         'platforms' => [],
+        'adminIds' => [],
     ];
 
     public function getBotToken(): string
@@ -45,6 +46,15 @@ final class TelegramConfig extends InjectableConfig
     {
         /** @var list<Platform> */
         return $this->config['platforms'] ?? [];
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function getAdminIds(): array
+    {
+        /** @var list<int> */
+        return $this->config['adminIds'] ?? [];
     }
 
 }

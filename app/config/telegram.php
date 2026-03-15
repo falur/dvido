@@ -7,6 +7,10 @@ use App\Enum\MediaType;
 
 return [
     'botToken' => env('TELEGRAM_BOT_TOKEN', ''),
+    'adminIds' => array_filter(
+        array_map('intval', explode(',', env('ADMIN_IDS', ''))),
+        static fn(int $id): bool => $id > 0,
+    ),
 
     'ytDlpPath' => env('YT_DLP_PATH', '/usr/local/bin/yt-dlp'),
     'downloadDir' => directory('runtime') . 'downloads',
