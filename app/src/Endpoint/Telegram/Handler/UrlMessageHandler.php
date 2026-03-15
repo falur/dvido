@@ -10,8 +10,6 @@ use App\Endpoint\Job\DownloadAudioJob;
 use App\Endpoint\Job\DownloadAudioPayload;
 use App\Endpoint\Job\DownloadVideoJob;
 use App\Endpoint\Job\DownloadVideoPayload;
-use App\Endpoint\Job\DownloadVkAudioJob;
-use App\Endpoint\Job\DownloadVkAudioPayload;
 use App\Enum\MediaType;
 use App\Enum\MessageDirection;
 use App\Enum\MessageType;
@@ -77,18 +75,7 @@ final readonly class UrlMessageHandler
             mediaType: $resolved->mediaType,
         ));
 
-        // VK Audio — uses yt-dlp with cookies
-        if ($resolved->name === 'vk_audio') {
-            $this->queue->push(
-                DownloadVkAudioJob::class,
-                new DownloadVkAudioPayload($download->id)->toArray(),
-            );
-
-            $bot->sendMessage(text: $this->translator->trans('audio_queued', ['platform' => $resolved->label]));
-            return;
-        }
-
-        // Standard flow for other platforms
+        // Standard flow based on media type
         if ($resolved->mediaType === MediaType::Video) {
             $this->queue->push(
                 DownloadVideoJob::class,

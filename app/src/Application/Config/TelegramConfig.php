@@ -16,7 +16,6 @@ final class TelegramConfig extends InjectableConfig
         'downloadDir' => '',
         'maxFileSize' => 50 * 1024 * 1024,
         'platforms' => [],
-        'vkCookiesPath' => '',
     ];
 
     public function getBotToken(): string
@@ -48,8 +47,4 @@ final class TelegramConfig extends InjectableConfig
         return $this->config['platforms'] ?? [];
     }
 
-    public function getVkCookiesPath(): string
-    {
-        return (string) ($this->config['vkCookiesPath'] ?? '');
-    }
 }
