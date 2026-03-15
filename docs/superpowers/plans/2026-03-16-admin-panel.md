@@ -448,11 +448,11 @@ final readonly class AdminCallbackHandler
 
         match ($parts[0] ?? null) {
             'menu' => $this->showMenu($bot),
-            'users' => $this->showUsers($bot, (int) ($parts[1] ?? 0)),
+            'users' => $this->showUsers($bot, max(0, (int) ($parts[1] ?? 0))),
             'user' => $this->showUser($bot, (int) ($parts[1] ?? 0)),
-            'user_msgs' => $this->showUserMessages($bot, (int) ($parts[1] ?? 0), (int) ($parts[2] ?? 0)),
-            'user_dls' => $this->showUserDownloads($bot, (int) ($parts[1] ?? 0), (int) ($parts[2] ?? 0)),
-            default => $bot->answerCallbackQuery(text: 'Неизвестная команда'),
+            'user_msgs' => $this->showUserMessages($bot, (int) ($parts[1] ?? 0), max(0, (int) ($parts[2] ?? 0))),
+            'user_dls' => $this->showUserDownloads($bot, (int) ($parts[1] ?? 0), max(0, (int) ($parts[2] ?? 0))),
+            default => null,
         };
 
         $bot->answerCallbackQuery();
@@ -529,7 +529,6 @@ final readonly class AdminCallbackHandler
         $user = $this->userRepository->findByPK($userId);
 
         if ($user === null) {
-            $bot->answerCallbackQuery(text: 'Не найдено');
             return;
         }
 

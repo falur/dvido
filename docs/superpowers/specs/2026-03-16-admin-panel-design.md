@@ -92,7 +92,7 @@ $bot->group(function (Nutgram $bot): void {
 | `app/src/Endpoint/Telegram/routes.php` | Add admin route group with middleware |
 | `app/config/telegram.php` | Add `adminIds` config key |
 | `app/src/Application/Config/TelegramConfig.php` | Add `getAdminIds()` method |
-| `.env.example` | Add `ADMIN_IDS` variable |
+| `.env.sample` | Add `ADMIN_IDS` variable |
 | `app/src/Repository/TelegramUserRepository.php` | Add `findPaginated(int $limit, int $offset)` and `count()` methods |
 | `app/src/Repository/MessageRepository.php` | Add `findByUserPaginated(int $userId, int $limit, int $offset)` and `countByUser(int $userId)` |
 | `app/src/Repository/DownloadRepository.php` | Add `findByUserPaginated(int $userId, int $limit, int $offset)` and `countByUser(int $userId)` |
