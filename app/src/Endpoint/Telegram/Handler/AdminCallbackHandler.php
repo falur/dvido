@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Endpoint\Telegram\Handler;
 
-use App\Entity\Download;
-use App\Entity\Message;
-use App\Entity\TelegramUser;
 use App\Repository\DownloadRepository;
 use App\Repository\MessageRepository;
 use App\Repository\TelegramUserRepository;
@@ -32,17 +29,17 @@ final readonly class AdminCallbackHandler
             return;
         }
 
-        $parts = explode(':', $data);
+        $parts = \explode(':', $data);
 
         // Remove 'admin' prefix
-        array_shift($parts);
+        \array_shift($parts);
 
         match ($parts[0] ?? null) {
             'menu' => $this->showMenu($bot),
-            'users' => $this->showUsers($bot, max(0, (int) ($parts[1] ?? 0))),
+            'users' => $this->showUsers($bot, \max(0, (int) ($parts[1] ?? 0))),
             'user' => $this->showUser($bot, (int) ($parts[1] ?? 0)),
-            'user_msgs' => $this->showUserMessages($bot, (int) ($parts[1] ?? 0), max(0, (int) ($parts[2] ?? 0))),
-            'user_dls' => $this->showUserDownloads($bot, (int) ($parts[1] ?? 0), max(0, (int) ($parts[2] ?? 0))),
+            'user_msgs' => $this->showUserMessages($bot, (int) ($parts[1] ?? 0), \max(0, (int) ($parts[2] ?? 0))),
+            'user_dls' => $this->showUserDownloads($bot, (int) ($parts[1] ?? 0), \max(0, (int) ($parts[2] ?? 0))),
             default => null,
         };
 
@@ -80,9 +77,8 @@ final readonly class AdminCallbackHandler
             return;
         }
 
-        /** @var TelegramUser $user */
         foreach ($users as $user) {
-            $name = trim($user->firstName . ' ' . ($user->lastName ?? ''));
+            $name = \trim($user->firstName . ' ' . ($user->lastName ?? ''));
             $username = $user->username !== null ? " (@{$user->username})" : '';
             $keyboard->addRow(
                 InlineKeyboardButton::make(
@@ -97,7 +93,7 @@ final readonly class AdminCallbackHandler
         if ($page > 0) {
             $navRow[] = InlineKeyboardButton::make(text: '← Назад', callback_data: 'admin:users:' . ($page - 1));
         }
-        $totalPages = (int) ceil($total / self::PER_PAGE);
+        $totalPages = (int) \ceil($total / self::PER_PAGE);
         if ($page < $totalPages - 1) {
             $navRow[] = InlineKeyboardButton::make(text: 'Вперёд →', callback_data: 'admin:users:' . ($page + 1));
         }
@@ -116,7 +112,6 @@ final readonly class AdminCallbackHandler
 
     private function showUser(Nutgram $bot, int $userId): void
     {
-        /** @var TelegramUser|null $user */
         $user = $this->userRepository->findByPK($userId);
 
         if ($user === null) {
@@ -126,7 +121,7 @@ final readonly class AdminCallbackHandler
         $messageCount = $this->messageRepository->countByUser($userId);
         $downloadCount = $this->downloadRepository->countByUser($userId);
 
-        $name = trim($user->firstName . ' ' . ($user->lastName ?? ''));
+        $name = \trim($user->firstName . ' ' . ($user->lastName ?? ''));
         $username = $user->username !== null ? "@{$user->username}" : '—';
         $date = $user->createdAt->format('Y-m-d');
 
@@ -164,11 +159,10 @@ final readonly class AdminCallbackHandler
 
         $lines = ["Сообщения (всего: {$total})\n"];
 
-        /** @var Message $message */
         foreach ($messages as $message) {
             $arrow = $message->direction->value === 'incoming' ? '→' : '←';
             $type = $message->type->value;
-            $textPreview = $message->text !== null ? mb_substr($message->text, 0, 50) : '—';
+            $textPreview = $message->text !== null ? \mb_substr($message->text, 0, 50) : '—';
             $date = $message->createdAt->format('m-d H:i');
             $lines[] = "{$arrow} {$type} | {$textPreview} | {$date}";
         }
@@ -178,7 +172,7 @@ final readonly class AdminCallbackHandler
         if ($page > 0) {
             $navRow[] = InlineKeyboardButton::make(text: '← Назад', callback_data: "admin:user_msgs:{$userId}:" . ($page - 1));
         }
-        $totalPages = (int) ceil($total / self::PER_PAGE);
+        $totalPages = (int) \ceil($total / self::PER_PAGE);
         if ($page < $totalPages - 1) {
             $navRow[] = InlineKeyboardButton::make(text: 'Вперёд →', callback_data: "admin:user_msgs:{$userId}:" . ($page + 1));
         }
@@ -190,7 +184,7 @@ final readonly class AdminCallbackHandler
         );
 
         $bot->editMessageText(
-            text: implode("\n", $lines),
+            text: \implode("\n", $lines),
             reply_markup: $keyboard,
         );
     }
@@ -214,9 +208,8 @@ final readonly class AdminCallbackHandler
 
         $lines = ["Скачивания (всего: {$total})\n"];
 
-        /** @var Download $download */
         foreach ($downloads as $download) {
-            $url = mb_substr($download->url, 0, 30);
+            $url = \mb_substr($download->url, 0, 30);
             $status = $download->status->value;
             $date = $download->createdAt->format('m-d H:i');
             $lines[] = "{$download->platform} | {$url} | {$status} | {$date}";
@@ -227,7 +220,7 @@ final readonly class AdminCallbackHandler
         if ($page > 0) {
             $navRow[] = InlineKeyboardButton::make(text: '← Назад', callback_data: "admin:user_dls:{$userId}:" . ($page - 1));
         }
-        $totalPages = (int) ceil($total / self::PER_PAGE);
+        $totalPages = (int) \ceil($total / self::PER_PAGE);
         if ($page < $totalPages - 1) {
             $navRow[] = InlineKeyboardButton::make(text: 'Вперёд →', callback_data: "admin:user_dls:{$userId}:" . ($page + 1));
         }
@@ -239,7 +232,7 @@ final readonly class AdminCallbackHandler
         );
 
         $bot->editMessageText(
-            text: implode("\n", $lines),
+            text: \implode("\n", $lines),
             reply_markup: $keyboard,
         );
     }

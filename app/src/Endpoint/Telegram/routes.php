@@ -22,7 +22,7 @@ return static function (Nutgram $bot): void {
 
     $bot->onCallbackQueryData('media:{id}:{type}', MediaTypeCallbackHandler::class);
 
-    $bot->group(function (Nutgram $bot): void {
+    $bot->group(static function (Nutgram $bot): void {
         $bot->onCommand('admin', AdminCommandHandler::class);
         $bot->onCallbackQueryData('admin:users:{page}', AdminCallbackHandler::class);
         $bot->onCallbackQueryData('admin:user:{userId}', AdminCallbackHandler::class);

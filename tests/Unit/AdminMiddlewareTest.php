@@ -12,7 +12,9 @@ use SergiX44\Nutgram\Telegram\Types\User\User;
 
 final class AdminMiddlewareTest extends TestCase
 {
-    /** @test */
+    /**
+     * @test
+     */
     public function it_calls_next_for_admin_user(): void
     {
         $config = new TelegramConfig(['adminIds' => [111111]]);
@@ -32,7 +34,9 @@ final class AdminMiddlewareTest extends TestCase
         $this->assertTrue($called);
     }
 
-    /** @test */
+    /**
+     * @test
+     */
     public function it_blocks_non_admin_user(): void
     {
         $config = new TelegramConfig(['adminIds' => [111111]]);
@@ -52,7 +56,9 @@ final class AdminMiddlewareTest extends TestCase
         $this->assertFalse($called);
     }
 
-    /** @test */
+    /**
+     * @test
+     */
     public function it_blocks_when_no_user(): void
     {
         $config = new TelegramConfig(['adminIds' => [111111]]);

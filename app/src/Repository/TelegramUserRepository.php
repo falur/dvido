@@ -33,5 +33,4 @@ final class TelegramUserRepository extends Repository
     {
         return $this->select()->count();
     }
-
 }

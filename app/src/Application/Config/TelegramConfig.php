@@ -56,5 +56,4 @@ final class TelegramConfig extends InjectableConfig
         /** @var list<int> */
         return $this->config['adminIds'] ?? [];
     }
-
 }
