@@ -152,7 +152,8 @@ final readonly class VkAudioService
     public function parseTokenFromUrl(string $url): string
     {
         // Token is in the URL fragment after #
-        if (\preg_match('#access_token=([a-f0-9]+)#i', $url, $matches)) {
+        // VK tokens can be hex (old) or vk1.a.XXX format (new)
+        if (\preg_match('#access_token=([a-zA-Z0-9._\-]+)#', $url, $matches)) {
             return $matches[1];
         }
 
