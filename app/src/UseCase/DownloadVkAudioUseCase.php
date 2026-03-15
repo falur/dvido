@@ -7,6 +7,7 @@ namespace App\UseCase;
 use App\Application\Config\TelegramConfig;
 use App\Enum\DownloadStatus;
 use App\Enum\MessageType;
+use App\Repository\TelegramUserRepository;
 use App\Service\DownloadService;
 use App\Service\VkAudioService;
 use App\Service\VkTokenExpiredException;
@@ -24,6 +25,7 @@ final readonly class DownloadVkAudioUseCase
     public function __construct(
         private DownloadService $downloadService,
         private VkAudioService $vkAudioService,
+        private TelegramUserRepository $userRepository,
         private Nutgram $bot,
         private TranslatorInterface $translator,
         private TelegramConfig $config,
@@ -38,8 +40,9 @@ final readonly class DownloadVkAudioUseCase
         $filePath = null;
 
         try {
-            // Get and decrypt VK token
-            $encryptedToken = $download->telegramUser->vkAccessToken;
+            // Fetch fresh TelegramUser to avoid stale ORM identity map in long-running workers
+            $freshUser = $this->userRepository->findByPK($download->telegramUser->id);
+            $encryptedToken = $freshUser?->vkAccessToken;
 
             if ($encryptedToken === null) {
                 $this->downloadService->markFailed($download, 'VK token not found');
