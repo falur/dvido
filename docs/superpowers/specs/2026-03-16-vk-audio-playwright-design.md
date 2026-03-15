@@ -32,8 +32,9 @@ node tools/vk-audio-dl/index.js \
   --output "/tmp/audio_abc123.mp3" \
   --storage-state "runtime/vk-session.json"
 
-# Initial login (headed mode, manual — requires display or xvfb-run on headless servers)
+# Initial login (headless, programmatic — prompts for 2FA code via stdin if needed)
 node tools/vk-audio-dl/index.js --login \
+  --email "user@example.com" --password "pass" \
   --storage-state "runtime/vk-session.json"
 ```
 
@@ -52,12 +53,16 @@ node tools/vk-audio-dl/index.js --login \
 7. Save as `.mp3` to `--output` path. VK streams mp3 natively; no format conversion needed
 
 **Session management:**
-- First login: `--login` flag opens browser in headed mode, admin logs in manually (including 2FA if enabled — SMS, authenticator app, etc.), session saved to `storageState.json`
-- 2FA is handled naturally during manual login — Playwright waits for the admin to complete the full login flow before saving the session
+- First login: `--login` flag runs Playwright in headless mode, programmatically fills email/password form:
+  ```bash
+  node tools/vk-audio-dl/index.js --login \
+    --email "user@example.com" --password "pass" \
+    --storage-state "runtime/vk-session.json"
+  ```
+- If VK requests 2FA, the script prompts for the code via stdin (interactive CLI input)
+- Session saved to `storageState.json` after successful login
 - If VK re-requests 2FA (e.g., due to IP change), the session expires and admin must re-run `--login`
-- On headless-only servers: `xvfb-run` is needed only for `--login` (headed mode). Normal downloads run headless natively — no xvfb needed
-- Alternative: run `--login` on a local machine with display, then copy `vk-session.json` to the server
-- Subsequent runs: headless mode with saved session
+- Subsequent runs: headless mode with saved session, no credentials needed
 - Session file stored in `runtime/` (gitignored)
 
 ### PHP Integration
@@ -138,7 +143,7 @@ node tools/vk-audio-dl/index.js --login \
 - `npm install` in `tools/vk-audio-dl/` installs Playwright dependency
 - `npx playwright install chromium` to install browser binary (separate step, not automatic — no postinstall script)
 - Add `VK_AUDIO_DL_PATH` and `VK_SESSION_PATH` to `.env`
-- Initial session setup: `node tools/vk-audio-dl/index.js --login --storage-state runtime/vk-session.json`
-  - On headless servers: `xvfb-run node tools/vk-audio-dl/index.js --login ...` or copy `vk-session.json` from a local machine
+- Initial session setup: `node tools/vk-audio-dl/index.js --login --email X --password Y --storage-state runtime/vk-session.json`
+  - Runs headless, prompts for 2FA code via stdin if needed
 - Session file (`runtime/vk-session.json`) is gitignored
 - Ansible playbook additions (deferred to implementation): Node.js installation, npm install in `tools/vk-audio-dl/`, Playwright browser install, session file permissions (`chmod 600 runtime/vk-session.json`)
