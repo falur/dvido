@@ -5,13 +5,9 @@ declare(strict_types=1);
 namespace App\UseCase;
 
 use App\Application\Config\TelegramConfig;
-use App\Entity\Download;
 use App\Enum\DownloadStatus;
-use App\Enum\MessageDirection;
 use App\Enum\MessageType;
-use App\Repository\DownloadRepository;
-use App\UseCase\Dto\CreateMessageDto;
-use App\UseCase\Dto\UpdateDownloadDto;
+use App\Service\DownloadService;
 use Psr\Log\LoggerInterface;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Internal\InputFile;
@@ -20,9 +16,7 @@ use Spiral\Translator\TranslatorInterface;
 final readonly class DownloadVideoUseCase
 {
     public function __construct(
-        private DownloadRepository $downloadRepository,
-        private UpdateDownloadUseCase $updateDownload,
-        private CreateMessageUseCase $createMessage,
+        private DownloadService $downloadService,
         private Nutgram $bot,
         private TranslatorInterface $translator,
         private TelegramConfig $config,
@@ -31,121 +25,78 @@ final readonly class DownloadVideoUseCase
 
     public function execute(int $downloadId): void
     {
-        $download = $this->downloadRepository->findByPK($downloadId);
-
-        if ($download === null) {
-            throw new \RuntimeException(\sprintf('Download #%d not found', $downloadId));
-        }
+        $download = $this->downloadService->getDownload($downloadId);
+        $filePath = null;
 
         try {
-            [$filePath, $fileSize] = $this->executeDownloadFile($download);
+            $this->downloadService->updateStatus($download, DownloadStatus::Downloading);
 
-            $this->executeSendFileToTelegram($download, $filePath, $fileSize);
-        } catch (\Throwable $e) {
-            $this->logger->error($e->getMessage(), $e->getTrace());
+            $filePath = $this->downloadVideo($download->url);
+            $rawSize = \filesize($filePath);
+            $fileSize = $rawSize !== false && $rawSize > 0 ? $rawSize : null;
+
+            $this->downloadService->markDownloaded($download, $fileSize);
+
+            $maxSize = $this->config->getMaxFileSize();
+
+            if ($fileSize !== null && $fileSize > $maxSize) {
+                $this->bot->sendMessage(
+                    text: $this->translator->trans('file_too_large', [
+                        'size' => (int) ($fileSize / 1024 / 1024),
+                        'limit' => (int) ($maxSize / 1024 / 1024),
+                    ]),
+                    chat_id: $download->telegramUser->telegramId,
+                );
+
+                $this->downloadService->markFailed(
+                    $download,
+                    \sprintf('File too large: %d MB', (int) ($fileSize / 1024 / 1024)),
+                );
+
+                return;
+            }
+
+            $this->downloadService->updateStatus($download, DownloadStatus::Sending);
+
+            $file = \fopen($filePath, 'r');
+
+            if ($file === false) {
+                throw new \RuntimeException('Failed to open downloaded file: ' . $filePath);
+            }
 
             $chatId = $download->telegramUser->telegramId;
 
-            $this->updateDownload->execute($download, new UpdateDownloadDto(
-                status: DownloadStatus::Failed,
-                errorMessage: $e->getMessage(),
-            ));
+            try {
+                $sentMessage = $this->bot->sendVideo(
+                    video: InputFile::make($file),
+                    chat_id: $chatId,
+                    caption: $this->translator->trans('video_caption', ['platform' => $download->platform]),
+                );
+            } finally {
+                if (\is_resource($file)) {
+                    \fclose($file);
+                }
+            }
+
+            $this->downloadService->createOutputMessage(
+                $download,
+                MessageType::Video,
+                $sentMessage?->message_id,
+            );
+
+            $this->downloadService->markCompleted($download);
+        } catch (\Throwable $e) {
+            $this->downloadService->logError($e);
+
+            $this->downloadService->markFailed($download, $e->getMessage());
 
             $this->bot->sendMessage(
                 text: $this->translator->trans('download_failed'),
-                chat_id: $chatId,
-            );
-
-            if (isset($filePath) && \file_exists($filePath)) {
-                @\unlink($filePath);
-            }
-        }
-    }
-
-    private function executeSendFileToTelegram(Download $download, string $filePath, int|null $fileSize): void
-    {
-        $maxSize = $this->config->getMaxFileSize();
-
-        if ($fileSize !== null && $fileSize > $maxSize) {
-            $this->bot->sendMessage(
-                text: $this->translator->trans('file_too_large', [
-                    'size' => (int) ($fileSize / 1024 / 1024),
-                    'limit' => (int) ($maxSize / 1024 / 1024),
-                ]),
                 chat_id: $download->telegramUser->telegramId,
             );
-
-            $this->updateDownload->execute($download, new UpdateDownloadDto(
-                status: DownloadStatus::Failed,
-                errorMessage: \sprintf('File too large: %d MB', (int) ($fileSize / 1024 / 1024)),
-            ));
-
-            return;
-        }
-
-        $this->updateDownload->execute($download, new UpdateDownloadDto(
-            status: DownloadStatus::Sending,
-        ));
-
-        $file = \fopen($filePath, 'r');
-
-        if ($file === false) {
-            throw new \RuntimeException('Failed to open downloaded file: ' . $filePath);
-        }
-
-        $chatId = $download->telegramUser->telegramId;
-
-        try {
-            $sentMessage = $this->bot->sendVideo(
-                video: InputFile::make($file),
-                chat_id: $chatId,
-                caption: $this->translator->trans('video_caption', ['platform' => $download->platform]),
-            );
-        } catch (\Throwable $e) {
-            $this->logger->error($e->getMessage(), $e->getTrace());
         } finally {
-            if (\is_resource($file)) {
-                \fclose($file);
-            }
+            $this->downloadService->cleanupFile($filePath);
         }
-
-        $messageType = MessageType::Video;
-
-        $this->createMessage->execute(new CreateMessageDto(
-            telegramUser: $download->telegramUser,
-            direction: MessageDirection::Outgoing,
-            type: $messageType,
-            telegramMessageId: $sentMessage?->message_id,
-            download: $download,
-        ));
-
-        $this->updateDownload->execute($download, new UpdateDownloadDto(
-            status: DownloadStatus::Sent,
-            completedAt: new \DateTimeImmutable(),
-        ));
-
-        @\unlink($filePath);
-    }
-
-    /**
-     * @return array{0: string, 1: int|null}
-     */
-    private function executeDownloadFile(Download $download): array
-    {
-        $this->updateDownload->execute($download, new UpdateDownloadDto(
-            status: DownloadStatus::Downloading,
-        ));
-
-        $filePath = $this->downloadVideo($download->url);
-        $rawSize = \filesize($filePath);
-        $fileSize = $rawSize !== false && $rawSize > 0 ? $rawSize : null;
-
-        $this->updateDownload->execute($download, new UpdateDownloadDto(
-            status: DownloadStatus::Downloaded,
-            fileSize: $fileSize,
-        ));
-
-        return [$filePath, $fileSize];
     }
 
     private function downloadVideo(string $url): string
