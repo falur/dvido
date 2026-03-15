@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 namespace App\Endpoint\Telegram\Handler;
 
+use App\Application\Config\Platform;
+use App\Application\Config\TelegramConfig;
+use App\Endpoint\Job\DownloadAudioJob;
+use App\Endpoint\Job\DownloadAudioPayload;
+use App\Endpoint\Job\DownloadVideoJob;
+use App\Endpoint\Job\DownloadVideoPayload;
+use App\Enum\MediaType;
 use App\Enum\MessageDirection;
 use App\Enum\MessageType;
 use App\UseCase\CreateDownloadUseCase;
@@ -11,22 +18,23 @@ use App\UseCase\CreateMessageUseCase;
 use App\UseCase\Dto\CreateDownloadDto;
 use App\UseCase\Dto\CreateMessageDto;
 use App\UseCase\RegisterTelegramUserUseCase;
-use App\UseCase\ResolveVideoPlatformUseCase;
-use App\Endpoint\Job\DownloadVideoJob;
-use App\Endpoint\Job\DownloadVideoPayload;
+use App\UseCase\ResolveMediaPlatformUseCase;
 use SergiX44\Nutgram\Nutgram;
+use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
+use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 use Spiral\Queue\QueueInterface;
 use Spiral\Translator\TranslatorInterface;
 
 final readonly class UrlMessageHandler
 {
     public function __construct(
-        private ResolveVideoPlatformUseCase $resolveVideoPlatform,
+        private ResolveMediaPlatformUseCase $resolveMediaPlatform,
         private RegisterTelegramUserUseCase $registerUser,
         private CreateMessageUseCase $createMessage,
         private CreateDownloadUseCase $createDownload,
         private QueueInterface $queue,
         private TranslatorInterface $translator,
+        private TelegramConfig $telegramConfig,
     ) {}
 
     public function __invoke(Nutgram $bot, string $url): void
@@ -48,24 +56,55 @@ final readonly class UrlMessageHandler
             text: $message->text,
         ));
 
-        $platform = $this->resolveVideoPlatform->execute($url);
+        $resolved = $this->resolveMediaPlatform->execute($url);
 
-        if ($platform === null) {
-            $bot->sendMessage(text: $this->translator->trans('url_not_supported'));
+        if ($resolved === null) {
+            $platformsList = \implode("\n", \array_map(
+                static fn(Platform $platform): string => "- {$platform->label}",
+                $this->telegramConfig->getPlatforms(),
+            ));
+
+            $bot->sendMessage(text: $this->translator->trans('url_not_supported', ['platforms' => $platformsList]));
             return;
         }
 
         $download = $this->createDownload->execute(new CreateDownloadDto(
             telegramUser: $telegramUser,
             url: $url,
-            platform: $platform,
+            platform: $resolved->name,
+            mediaType: $resolved->mediaType,
         ));
 
-        $this->queue->push(
-            DownloadVideoJob::class,
-            new DownloadVideoPayload($download->id)->toArray(),
-        );
+        if ($resolved->mediaType === MediaType::Video) {
+            $this->queue->push(
+                DownloadVideoJob::class,
+                new DownloadVideoPayload($download->id)->toArray(),
+            );
 
-        $bot->sendMessage(text: $this->translator->trans('video_queued', ['platform' => $platform]));
+            $bot->sendMessage(text: $this->translator->trans('video_queued', ['platform' => $resolved->label]));
+        } elseif ($resolved->mediaType === MediaType::Audio) {
+            $this->queue->push(
+                DownloadAudioJob::class,
+                new DownloadAudioPayload($download->id)->toArray(),
+            );
+
+            $bot->sendMessage(text: $this->translator->trans('audio_queued', ['platform' => $resolved->label]));
+        } else {
+            // Ambiguous — show inline buttons
+            $bot->sendMessage(
+                text: $this->translator->trans('choose_media_type'),
+                reply_markup: InlineKeyboardMarkup::make()
+                    ->addRow(
+                        InlineKeyboardButton::make(
+                            text: $this->translator->trans('button_video'),
+                            callback_data: "media:{$download->id}:video",
+                        ),
+                        InlineKeyboardButton::make(
+                            text: $this->translator->trans('button_audio'),
+                            callback_data: "media:{$download->id}:audio",
+                        ),
+                    ),
+            );
+        }
     }
 }
