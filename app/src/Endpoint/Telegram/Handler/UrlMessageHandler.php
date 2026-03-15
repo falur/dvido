@@ -10,9 +10,12 @@ use App\Endpoint\Job\DownloadAudioJob;
 use App\Endpoint\Job\DownloadAudioPayload;
 use App\Endpoint\Job\DownloadVideoJob;
 use App\Endpoint\Job\DownloadVideoPayload;
+use App\Endpoint\Job\DownloadVkAudioJob;
+use App\Endpoint\Job\DownloadVkAudioPayload;
 use App\Enum\MediaType;
 use App\Enum\MessageDirection;
 use App\Enum\MessageType;
+use App\Service\VkAudioService;
 use App\UseCase\CreateDownloadUseCase;
 use App\UseCase\CreateMessageUseCase;
 use App\UseCase\Dto\CreateDownloadDto;
@@ -22,6 +25,7 @@ use App\UseCase\ResolveMediaPlatformUseCase;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
+use Spiral\Encrypter\EncrypterInterface;
 use Spiral\Queue\QueueInterface;
 use Spiral\Translator\TranslatorInterface;
 
@@ -35,6 +39,8 @@ final readonly class UrlMessageHandler
         private QueueInterface $queue,
         private TranslatorInterface $translator,
         private TelegramConfig $telegramConfig,
+        private EncrypterInterface $encrypter,
+        private VkAudioService $vkAudioService,
     ) {}
 
     public function __invoke(Nutgram $bot, string $url): void
@@ -75,6 +81,40 @@ final readonly class UrlMessageHandler
             mediaType: $resolved->mediaType,
         ));
 
+        // VK Audio — special handling (VK API instead of yt-dlp)
+        if ($resolved->name === 'vk_audio') {
+            if ($telegramUser->vkAccessToken !== null) {
+                $this->queue->push(
+                    DownloadVkAudioJob::class,
+                    new DownloadVkAudioPayload($download->id)->toArray(),
+                );
+
+                $bot->sendMessage(text: $this->translator->trans('audio_queued', ['platform' => $resolved->label]));
+            } else {
+                // Need VK auth — show login button
+                $state = $this->encrypter->encrypt(\json_encode([
+                    'telegram_user_id' => $telegramUser->telegramId,
+                    'download_id' => $download->id,
+                    'timestamp' => \time(),
+                ]));
+
+                $oauthUrl = $this->vkAudioService->buildOAuthUrl($state);
+
+                $bot->sendMessage(
+                    text: $this->translator->trans('vk_auth_required'),
+                    reply_markup: InlineKeyboardMarkup::make()
+                        ->addRow(
+                            InlineKeyboardButton::make(
+                                text: $this->translator->trans('vk_auth_button'),
+                                url: $oauthUrl,
+                            ),
+                        ),
+                );
+            }
+            return;
+        }
+
+        // Standard flow for other platforms
         if ($resolved->mediaType === MediaType::Video) {
             $this->queue->push(
                 DownloadVideoJob::class,
