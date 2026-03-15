@@ -134,14 +134,28 @@ final readonly class VkAudioService
         $this->logger->info('Downloaded VK audio to ' . $destPath);
     }
 
-    public function buildOAuthUrl(string $encryptedState): string
+    public function buildOAuthUrl(): string
     {
         return 'https://oauth.vk.com/authorize?' . \http_build_query([
             'client_id' => $this->config->getVkAppId(),
-            'redirect_uri' => $this->config->getVkCallbackUrl(),
+            'redirect_uri' => 'https://oauth.vk.com/blank.html',
             'scope' => 'audio',
             'response_type' => 'token',
-            'state' => $encryptedState,
+            'display' => 'page',
         ]);
+    }
+
+    /**
+     * Parse access_token from VK OAuth blank.html redirect URL.
+     * URL format: https://oauth.vk.com/blank.html#access_token=TOKEN&expires_in=0&user_id=12345
+     */
+    public function parseTokenFromUrl(string $url): string
+    {
+        // Token is in the URL fragment after #
+        if (\preg_match('#access_token=([a-f0-9]+)#i', $url, $matches)) {
+            return $matches[1];
+        }
+
+        throw new \RuntimeException('Cannot parse VK access token from URL');
     }
 }

@@ -25,7 +25,6 @@ use App\UseCase\ResolveMediaPlatformUseCase;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
-use Spiral\Encrypter\EncrypterInterface;
 use Spiral\Queue\QueueInterface;
 use Spiral\Translator\TranslatorInterface;
 
@@ -39,7 +38,6 @@ final readonly class UrlMessageHandler
         private QueueInterface $queue,
         private TranslatorInterface $translator,
         private TelegramConfig $telegramConfig,
-        private EncrypterInterface $encrypter,
         private VkAudioService $vkAudioService,
     ) {}
 
@@ -91,14 +89,8 @@ final readonly class UrlMessageHandler
 
                 $bot->sendMessage(text: $this->translator->trans('audio_queued', ['platform' => $resolved->label]));
             } else {
-                // Need VK auth — show login button
-                $state = $this->encrypter->encrypt(\json_encode([
-                    'telegram_user_id' => $telegramUser->telegramId,
-                    'download_id' => $download->id,
-                    'timestamp' => \time(),
-                ]));
-
-                $oauthUrl = $this->vkAudioService->buildOAuthUrl($state);
+                // Need VK auth — show login button + instruction
+                $oauthUrl = $this->vkAudioService->buildOAuthUrl();
 
                 $bot->sendMessage(
                     text: $this->translator->trans('vk_auth_required'),
