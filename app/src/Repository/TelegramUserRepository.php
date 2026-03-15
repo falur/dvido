@@ -16,4 +16,32 @@ final class TelegramUserRepository extends Repository
     {
         return $this->findOne(['telegramId' => $telegramId]);
     }
+
+    /**
+     * Check if user has VK token via direct DB query (bypasses ORM identity map).
+     */
+    public function hasVkToken(int $userId): bool
+    {
+        $data = $this->select()
+            ->where('id', $userId)
+            ->buildQuery()
+            ->columns('vk_access_token')
+            ->fetchAll();
+
+        return isset($data[0]['vk_access_token']) && $data[0]['vk_access_token'] !== null;
+    }
+
+    /**
+     * Get VK token via direct DB query (bypasses ORM identity map).
+     */
+    public function getVkToken(int $userId): ?string
+    {
+        $data = $this->select()
+            ->where('id', $userId)
+            ->buildQuery()
+            ->columns('vk_access_token')
+            ->fetchAll();
+
+        return $data[0]['vk_access_token'] ?? null;
+    }
 }

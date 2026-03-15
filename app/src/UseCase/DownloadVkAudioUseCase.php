@@ -40,9 +40,8 @@ final readonly class DownloadVkAudioUseCase
         $filePath = null;
 
         try {
-            // Fetch fresh TelegramUser to avoid stale ORM identity map in long-running workers
-            $freshUser = $this->userRepository->findByPK($download->telegramUser->id);
-            $encryptedToken = $freshUser?->vkAccessToken;
+            // Get token via direct DB query to bypass ORM identity map cache
+            $encryptedToken = $this->userRepository->getVkToken($download->telegramUser->id);
 
             if ($encryptedToken === null) {
                 $this->downloadService->markFailed($download, 'VK token not found');

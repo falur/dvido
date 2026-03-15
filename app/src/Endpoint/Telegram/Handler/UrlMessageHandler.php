@@ -17,6 +17,7 @@ use App\Enum\MessageDirection;
 use App\Enum\MessageType;
 use App\Enum\DownloadStatus;
 use App\Repository\DownloadRepository;
+use App\Repository\TelegramUserRepository;
 use App\Service\VkAudioService;
 use App\UseCase\CreateDownloadUseCase;
 use App\UseCase\CreateMessageUseCase;
@@ -46,6 +47,7 @@ final readonly class UrlMessageHandler
         private EncrypterInterface $encrypter,
         private EntityManagerInterface $entityManager,
         private DownloadRepository $downloadRepository,
+        private TelegramUserRepository $telegramUserRepository,
     ) {}
 
     public function __invoke(Nutgram $bot, string $url): void
@@ -94,7 +96,8 @@ final readonly class UrlMessageHandler
 
         // VK Audio — special handling (VK API instead of yt-dlp)
         if ($resolved->name === 'vk_audio') {
-            if ($telegramUser->vkAccessToken !== null) {
+            // Check token via direct DB query (bypasses ORM identity map cache)
+            if ($this->telegramUserRepository->hasVkToken($telegramUser->id)) {
                 $this->queue->push(
                     DownloadVkAudioJob::class,
                     new DownloadVkAudioPayload($download->id)->toArray(),
