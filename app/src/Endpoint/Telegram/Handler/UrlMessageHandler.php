@@ -25,6 +25,7 @@ use App\UseCase\Dto\CreateDownloadDto;
 use App\UseCase\Dto\CreateMessageDto;
 use App\UseCase\RegisterTelegramUserUseCase;
 use App\UseCase\ResolveMediaPlatformUseCase;
+use Cycle\Database\DatabaseInterface;
 use Cycle\ORM\EntityManagerInterface;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -48,6 +49,7 @@ final readonly class UrlMessageHandler
         private EntityManagerInterface $entityManager,
         private DownloadRepository $downloadRepository,
         private TelegramUserRepository $telegramUserRepository,
+        private DatabaseInterface $database,
     ) {}
 
     public function __invoke(Nutgram $bot, string $url): void
@@ -168,10 +170,12 @@ final readonly class UrlMessageHandler
             return;
         }
 
-        // Encrypt and save token
-        $telegramUser->vkAccessToken = $this->encrypter->encrypt($accessToken);
-        $this->entityManager->persist($telegramUser);
-        $this->entityManager->run();
+        // Save token via direct SQL (bypasses ORM identity map issues in RoadRunner)
+        $encryptedToken = $this->encrypter->encrypt($accessToken);
+        $this->database->update('telegram_users')
+            ->where('id', $telegramUser->id)
+            ->set('vk_access_token', $encryptedToken)
+            ->run();
 
         // Find and queue pending VK audio downloads for this user
         $pendingDownloads = $this->downloadRepository->select()

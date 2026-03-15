@@ -11,6 +11,7 @@ use App\Repository\TelegramUserRepository;
 use App\Service\DownloadService;
 use App\Service\VkAudioService;
 use App\Service\VkTokenExpiredException;
+use Cycle\Database\DatabaseInterface;
 use Cycle\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use SergiX44\Nutgram\Nutgram;
@@ -31,6 +32,7 @@ final readonly class DownloadVkAudioUseCase
         private TelegramConfig $config,
         private EncrypterInterface $encrypter,
         private EntityManagerInterface $entityManager,
+        private DatabaseInterface $database,
         private LoggerInterface $logger,
     ) {}
 
@@ -126,19 +128,14 @@ final readonly class DownloadVkAudioUseCase
             $this->downloadService->logError($e);
             $this->downloadService->markFailed($download, $e->getMessage());
 
-            // Clear expired token
-            $download->telegramUser->vkAccessToken = null;
-            $this->entityManager->persist($download->telegramUser);
-            $this->entityManager->run();
+            // Clear expired token via direct SQL
+            $this->database->update('telegram_users')
+                ->where('id', $download->telegramUser->id)
+                ->set('vk_access_token', null)
+                ->run();
 
             // Send re-auth message
-            $state = $this->encrypter->encrypt(\json_encode([
-                'telegram_user_id' => $download->telegramUser->telegramId,
-                'download_id' => $download->id,
-                'timestamp' => \time(),
-            ]));
-
-            $oauthUrl = $this->vkAudioService->buildOAuthUrl($state);
+            $oauthUrl = $this->vkAudioService->buildOAuthUrl();
 
             $this->bot->sendMessage(
                 text: $this->translator->trans('vk_token_expired'),
