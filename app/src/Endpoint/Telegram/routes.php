@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Endpoint\Telegram\Handler\FallbackHandler;
+use App\Endpoint\Telegram\Handler\MediaTypeCallbackHandler;
 use App\Endpoint\Telegram\Handler\StartCommandHandler;
 use App\Endpoint\Telegram\Handler\UrlMessageHandler;
 use App\Endpoint\Telegram\Middleware\SetLocaleMiddleware;
@@ -15,6 +16,8 @@ return static function (Nutgram $bot): void {
         ->description('Start the bot');
 
     $bot->onText('(https?://\S+)', UrlMessageHandler::class);
+
+    $bot->onCallbackQueryData('media:{id}:{type}', MediaTypeCallbackHandler::class);
 
     $bot->onMessage(FallbackHandler::class);
 };
