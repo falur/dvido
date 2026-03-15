@@ -11,6 +11,8 @@ return [
     'ytDlpPath' => env('YT_DLP_PATH', '/usr/local/bin/yt-dlp'),
     'downloadDir' => directory('runtime') . 'downloads',
     'maxFileSize' => 50 * 1024 * 1024, // 50 MB
+    'vkAppId' => env('VK_APP_ID', '2685278'),
+    'vkCallbackUrl' => env('VK_CALLBACK_URL', ''),
 
     // IMPORTANT: Order matters! More specific patterns MUST come before general ones.
     // Audio-specific patterns (music.youtube.com) must precede general (youtube.com).

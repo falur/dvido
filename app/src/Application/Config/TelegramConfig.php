@@ -16,6 +16,8 @@ final class TelegramConfig extends InjectableConfig
         'downloadDir' => '',
         'maxFileSize' => 50 * 1024 * 1024,
         'platforms' => [],
+        'vkAppId' => '2685278',
+        'vkCallbackUrl' => '',
     ];
 
     public function getBotToken(): string
@@ -45,5 +47,15 @@ final class TelegramConfig extends InjectableConfig
     {
         /** @var list<Platform> */
         return $this->config['platforms'] ?? [];
+    }
+
+    public function getVkAppId(): string
+    {
+        return (string) ($this->config['vkAppId'] ?? '2685278');
+    }
+
+    public function getVkCallbackUrl(): string
+    {
+        return (string) ($this->config['vkCallbackUrl'] ?? '');
     }
 }
