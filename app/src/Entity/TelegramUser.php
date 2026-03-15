@@ -32,6 +32,9 @@ class TelegramUser
     #[Column(type: 'string', nullable: true)]
     public ?string $languageCode = null;
 
+    #[Column(type: 'text', nullable: true)]
+    public ?string $vkAccessToken = null;
+
     #[Column(type: 'datetime')]
     public \DateTimeImmutable $createdAt;
 
