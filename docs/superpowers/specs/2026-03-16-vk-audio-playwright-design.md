@@ -52,7 +52,9 @@ node tools/vk-audio-dl/index.js --login \
 7. Save as `.mp3` to `--output` path. VK streams mp3 natively; no format conversion needed
 
 **Session management:**
-- First login: `--login` flag opens browser in headed mode, admin logs in manually, session saved to `storageState.json`
+- First login: `--login` flag opens browser in headed mode, admin logs in manually (including 2FA if enabled — SMS, authenticator app, etc.), session saved to `storageState.json`
+- 2FA is handled naturally during manual login — Playwright waits for the admin to complete the full login flow before saving the session
+- If VK re-requests 2FA (e.g., due to IP change), the session expires and admin must re-run `--login`
 - On headless-only servers: `xvfb-run` is needed only for `--login` (headed mode). Normal downloads run headless natively — no xvfb needed
 - Alternative: run `--login` on a local machine with display, then copy `vk-session.json` to the server
 - Subsequent runs: headless mode with saved session
