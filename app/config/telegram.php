@@ -17,7 +17,8 @@ return [
     // Audio-specific patterns (music.youtube.com) must precede general (youtube.com).
     'platforms' => [
         new Platform(name: 'youtube_music', pattern: '#music\.youtube\.com#i', label: 'YouTube Music', mediaType: MediaType::Audio),
-        new Platform(name: 'vk_audio', pattern: '#vk\.com/(audio|music)#i', label: 'VK Музыка', mediaType: MediaType::Audio),
+        // VK Audio disabled: yt-dlp doesn't support vk.com/audio URLs, VK API requires own app (ИНН)
+        // new Platform(name: 'vk_audio', pattern: '#vk\.com/(audio|music)#i', label: 'VK Музыка', mediaType: MediaType::Audio),
         new Platform(name: 'youtube', pattern: '#(youtube\.com|youtu\.be)#i', label: 'YouTube', mediaType: null),
         new Platform(name: 'vk', pattern: '#vk\.com/video#i', label: 'VK Video', mediaType: null),
         new Platform(name: 'tiktok', pattern: '#tiktok\.com#i', label: 'TikTok', mediaType: MediaType::Video),
