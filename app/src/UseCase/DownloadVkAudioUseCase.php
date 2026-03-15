@@ -128,11 +128,11 @@ final readonly class DownloadVkAudioUseCase
             $this->downloadService->logError($e);
             $this->downloadService->markFailed($download, $e->getMessage());
 
-            // Clear expired token via direct SQL
-            $this->database->update('telegram_users')
-                ->where('id', $download->telegramUser->id)
-                ->set('vk_access_token', null)
-                ->run();
+            // TODO: temporarily disabled token clearing for debugging
+            // $this->database->update('telegram_users')
+            //     ->where('id', $download->telegramUser->id)
+            //     ->set('vk_access_token', null)
+            //     ->run();
 
             // Send re-auth message
             $oauthUrl = $this->vkAudioService->buildOAuthUrl();

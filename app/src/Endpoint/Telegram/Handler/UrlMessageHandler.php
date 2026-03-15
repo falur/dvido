@@ -170,7 +170,7 @@ final readonly class UrlMessageHandler
             return;
         }
 
-        // Save token via direct SQL (bypasses ORM identity map issues in RoadRunner)
+        // Save token via direct SQL
         $encryptedToken = $this->encrypter->encrypt($accessToken);
         $this->database->update('telegram_users')
             ->where('id', $telegramUser->id)
