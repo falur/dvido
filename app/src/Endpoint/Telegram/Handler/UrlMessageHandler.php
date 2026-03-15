@@ -15,22 +15,15 @@ use App\Endpoint\Job\DownloadVkAudioPayload;
 use App\Enum\MediaType;
 use App\Enum\MessageDirection;
 use App\Enum\MessageType;
-use App\Enum\DownloadStatus;
-use App\Repository\DownloadRepository;
-use App\Repository\TelegramUserRepository;
-use App\Service\VkAudioService;
 use App\UseCase\CreateDownloadUseCase;
 use App\UseCase\CreateMessageUseCase;
 use App\UseCase\Dto\CreateDownloadDto;
 use App\UseCase\Dto\CreateMessageDto;
 use App\UseCase\RegisterTelegramUserUseCase;
 use App\UseCase\ResolveMediaPlatformUseCase;
-use Cycle\Database\DatabaseInterface;
-use Cycle\ORM\EntityManagerInterface;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
-use Spiral\Encrypter\EncrypterInterface;
 use Spiral\Queue\QueueInterface;
 use Spiral\Translator\TranslatorInterface;
 
@@ -44,12 +37,6 @@ final readonly class UrlMessageHandler
         private QueueInterface $queue,
         private TranslatorInterface $translator,
         private TelegramConfig $telegramConfig,
-        private VkAudioService $vkAudioService,
-        private EncrypterInterface $encrypter,
-        private EntityManagerInterface $entityManager,
-        private DownloadRepository $downloadRepository,
-        private TelegramUserRepository $telegramUserRepository,
-        private DatabaseInterface $database,
     ) {}
 
     public function __invoke(Nutgram $bot, string $url): void
@@ -71,12 +58,6 @@ final readonly class UrlMessageHandler
             text: $message->text,
         ));
 
-        // Handle VK OAuth token URL (user sends blank.html URL with access_token)
-        if (\str_contains($url, 'oauth.vk.com/blank.html')) {
-            $this->handleVkToken($bot, $url, $telegramUser);
-            return;
-        }
-
         $resolved = $this->resolveMediaPlatform->execute($url);
 
         if ($resolved === null) {
@@ -96,31 +77,14 @@ final readonly class UrlMessageHandler
             mediaType: $resolved->mediaType,
         ));
 
-        // VK Audio — special handling (VK API instead of yt-dlp)
+        // VK Audio — uses yt-dlp with cookies
         if ($resolved->name === 'vk_audio') {
-            // Check token via direct DB query (bypasses ORM identity map cache)
-            if ($this->telegramUserRepository->hasVkToken($telegramUser->id)) {
-                $this->queue->push(
-                    DownloadVkAudioJob::class,
-                    new DownloadVkAudioPayload($download->id)->toArray(),
-                );
+            $this->queue->push(
+                DownloadVkAudioJob::class,
+                new DownloadVkAudioPayload($download->id)->toArray(),
+            );
 
-                $bot->sendMessage(text: $this->translator->trans('audio_queued', ['platform' => $resolved->label]));
-            } else {
-                // Need VK auth — show login button + instruction
-                $oauthUrl = $this->vkAudioService->buildOAuthUrl();
-
-                $bot->sendMessage(
-                    text: $this->translator->trans('vk_auth_required'),
-                    reply_markup: InlineKeyboardMarkup::make()
-                        ->addRow(
-                            InlineKeyboardButton::make(
-                                text: $this->translator->trans('vk_auth_button'),
-                                url: $oauthUrl,
-                            ),
-                        ),
-                );
-            }
+            $bot->sendMessage(text: $this->translator->trans('audio_queued', ['platform' => $resolved->label]));
             return;
         }
 
@@ -155,48 +119,6 @@ final readonly class UrlMessageHandler
                         ),
                     ),
             );
-        }
-    }
-
-    private function handleVkToken(Nutgram $bot, string $url, \App\Entity\TelegramUser $telegramUser): void
-    {
-        // Also check the full message text — Telegram may split URL at #
-        $fullText = $bot->message()?->text ?? $url;
-
-        try {
-            $accessToken = $this->vkAudioService->parseTokenFromUrl($fullText);
-        } catch (\RuntimeException) {
-            $bot->sendMessage(text: $this->translator->trans('vk_token_invalid'));
-            return;
-        }
-
-        // Save token via direct SQL
-        $encryptedToken = $this->encrypter->encrypt($accessToken);
-        $this->database->update('telegram_users')
-            ->where('id', $telegramUser->id)
-            ->set('vk_access_token', $encryptedToken)
-            ->run();
-
-        // Find and queue pending VK audio downloads for this user
-        $pendingDownloads = $this->downloadRepository->select()
-            ->where('telegramUser.id', $telegramUser->id)
-            ->where('platform', 'vk_audio')
-            ->where('status', DownloadStatus::Pending->value)
-            ->fetchAll();
-
-        $queuedCount = 0;
-        foreach ($pendingDownloads as $download) {
-            $this->queue->push(
-                DownloadVkAudioJob::class,
-                new DownloadVkAudioPayload($download->id)->toArray(),
-            );
-            $queuedCount++;
-        }
-
-        if ($queuedCount > 0) {
-            $bot->sendMessage(text: $this->translator->trans('vk_auth_success_with_downloads', ['count' => $queuedCount]));
-        } else {
-            $bot->sendMessage(text: $this->translator->trans('vk_auth_success'));
         }
     }
 }

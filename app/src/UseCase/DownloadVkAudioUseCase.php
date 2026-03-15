@@ -7,32 +7,19 @@ namespace App\UseCase;
 use App\Application\Config\TelegramConfig;
 use App\Enum\DownloadStatus;
 use App\Enum\MessageType;
-use App\Repository\TelegramUserRepository;
 use App\Service\DownloadService;
-use App\Service\VkAudioService;
-use App\Service\VkTokenExpiredException;
-use Cycle\Database\DatabaseInterface;
-use Cycle\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Internal\InputFile;
-use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
-use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
-use Spiral\Encrypter\EncrypterInterface;
 use Spiral\Translator\TranslatorInterface;
 
 final readonly class DownloadVkAudioUseCase
 {
     public function __construct(
         private DownloadService $downloadService,
-        private VkAudioService $vkAudioService,
-        private TelegramUserRepository $userRepository,
         private Nutgram $bot,
         private TranslatorInterface $translator,
         private TelegramConfig $config,
-        private EncrypterInterface $encrypter,
-        private EntityManagerInterface $entityManager,
-        private DatabaseInterface $database,
         private LoggerInterface $logger,
     ) {}
 
@@ -40,46 +27,21 @@ final readonly class DownloadVkAudioUseCase
     {
         $download = $this->downloadService->getDownload($downloadId);
         $filePath = null;
+        $infoJsonPath = null;
 
         try {
-            // Get token via direct DB query to bypass ORM identity map cache
-            $encryptedToken = $this->userRepository->getVkToken($download->telegramUser->id);
-
-            if ($encryptedToken === null) {
-                $this->downloadService->markFailed($download, 'VK token not found');
-                $this->bot->sendMessage(
-                    text: $this->translator->trans('vk_auth_required'),
-                    chat_id: $download->telegramUser->telegramId,
-                );
-                return;
-            }
-
-            $accessToken = $this->encrypter->decrypt($encryptedToken);
-
-            // Parse audio ID from URL
-            $audioId = $this->vkAudioService->parseAudioId($download->url);
-
-            // Get audio data from VK API
-            $audioData = $this->vkAudioService->getAudio($audioId, $accessToken);
-
-            // Download the file
             $this->downloadService->updateStatus($download, DownloadStatus::Downloading);
 
-            $downloadDir = $this->config->getDownloadDir();
-            if (!\is_dir($downloadDir)) {
-                \mkdir($downloadDir, 0755, true);
-            }
-
-            $filePath = $downloadDir . '/' . \uniqid('vk_audio_', true) . '.mp3';
-            $this->vkAudioService->downloadFile($audioData->url, $filePath);
-
+            [$filePath, $infoJsonPath] = $this->downloadAudio($download->url);
             $rawSize = \filesize($filePath);
             $fileSize = $rawSize !== false && $rawSize > 0 ? $rawSize : null;
 
             $this->downloadService->markDownloaded($download, $fileSize);
 
-            // Check file size
+            $metadata = $this->extractMetadata($infoJsonPath);
+
             $maxSize = $this->config->getMaxFileSize();
+
             if ($fileSize !== null && $fileSize > $maxSize) {
                 $this->bot->sendMessage(
                     text: $this->translator->trans('file_too_large', [
@@ -88,28 +50,32 @@ final readonly class DownloadVkAudioUseCase
                     ]),
                     chat_id: $download->telegramUser->telegramId,
                 );
+
                 $this->downloadService->markFailed(
                     $download,
                     \sprintf('File too large: %d MB', (int) ($fileSize / 1024 / 1024)),
                 );
+
                 return;
             }
 
-            // Send audio
             $this->downloadService->updateStatus($download, DownloadStatus::Sending);
 
             $file = \fopen($filePath, 'r');
+
             if ($file === false) {
                 throw new \RuntimeException('Failed to open downloaded file: ' . $filePath);
             }
 
+            $chatId = $download->telegramUser->telegramId;
+
             try {
                 $sentMessage = $this->bot->sendAudio(
                     audio: InputFile::make($file),
-                    chat_id: $download->telegramUser->telegramId,
+                    chat_id: $chatId,
                     caption: $this->translator->trans('audio_caption', ['platform' => $download->platform]),
-                    title: $audioData->title,
-                    performer: $audioData->artist,
+                    title: $metadata['title'] ?? null,
+                    performer: $metadata['performer'] ?? null,
                 );
             } finally {
                 if (\is_resource($file)) {
@@ -124,32 +90,9 @@ final readonly class DownloadVkAudioUseCase
             );
 
             $this->downloadService->markCompleted($download);
-        } catch (VkTokenExpiredException $e) {
-            $this->downloadService->logError($e);
-            $this->downloadService->markFailed($download, $e->getMessage());
-
-            // TODO: temporarily disabled token clearing for debugging
-            // $this->database->update('telegram_users')
-            //     ->where('id', $download->telegramUser->id)
-            //     ->set('vk_access_token', null)
-            //     ->run();
-
-            // Send re-auth message
-            $oauthUrl = $this->vkAudioService->buildOAuthUrl();
-
-            $this->bot->sendMessage(
-                text: $this->translator->trans('vk_token_expired'),
-                chat_id: $download->telegramUser->telegramId,
-                reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow(
-                        InlineKeyboardButton::make(
-                            text: $this->translator->trans('vk_auth_button'),
-                            url: $oauthUrl,
-                        ),
-                    ),
-            );
         } catch (\Throwable $e) {
             $this->downloadService->logError($e);
+
             $this->downloadService->markFailed($download, $e->getMessage());
 
             $this->bot->sendMessage(
@@ -158,6 +101,102 @@ final readonly class DownloadVkAudioUseCase
             );
         } finally {
             $this->downloadService->cleanupFile($filePath);
+            $this->downloadService->cleanupFile($infoJsonPath);
         }
+    }
+
+    /**
+     * @return array{0: string, 1: string|null}
+     */
+    private function downloadAudio(string $url): array
+    {
+        $this->logger->info('Downloading VK audio from ' . $url);
+        $downloadDir = $this->config->getDownloadDir();
+
+        if (!\is_dir($downloadDir)) {
+            \mkdir($downloadDir, 0755, true);
+        }
+
+        $outputTemplate = $downloadDir . '/' . \uniqid('vk_audio_', true) . '.%(ext)s';
+        $ytDlpPath = $this->config->getYtDlpPath();
+
+        $command = [
+            $ytDlpPath,
+            '-x',
+            '--audio-format', 'mp3',
+            '--audio-quality', '0',
+            '--no-playlist',
+            '--concurrent-fragments', '4',
+            '--write-info-json',
+            '-o', $outputTemplate,
+        ];
+
+        // Add cookies file if configured
+        $cookiesPath = $this->config->getVkCookiesPath();
+        if ($cookiesPath !== '' && \file_exists($cookiesPath)) {
+            $command[] = '--cookies';
+            $command[] = $cookiesPath;
+        }
+
+        $command[] = $url;
+
+        $process = new \Symfony\Component\Process\Process($command);
+        $process->setTimeout(300);
+        $process->run();
+
+        if (!$process->isSuccessful()) {
+            throw new \RuntimeException('yt-dlp failed: ' . $process->getErrorOutput());
+        }
+
+        $outputPrefix = \str_replace('.%(ext)s', '', $outputTemplate);
+
+        $allFiles = \glob($outputPrefix . '.*') ?: [];
+        $audioFile = null;
+        $infoJsonFile = null;
+
+        foreach ($allFiles as $file) {
+            if (\str_ends_with($file, '.info.json')) {
+                $infoJsonFile = $file;
+            } else {
+                $audioFile = $file;
+            }
+        }
+
+        if ($audioFile === null) {
+            throw new \RuntimeException('Downloaded audio file not found');
+        }
+
+        $this->logger->info('Downloaded VK audio to ' . $audioFile);
+
+        return [$audioFile, $infoJsonFile];
+    }
+
+    /**
+     * @return array{title: ?string, performer: ?string}
+     */
+    private function extractMetadata(?string $infoJsonPath): array
+    {
+        if ($infoJsonPath === null || !\file_exists($infoJsonPath)) {
+            return ['title' => null, 'performer' => null];
+        }
+
+        $json = \file_get_contents($infoJsonPath);
+
+        if ($json === false) {
+            return ['title' => null, 'performer' => null];
+        }
+
+        $data = \json_decode($json, true);
+
+        if (!\is_array($data)) {
+            return ['title' => null, 'performer' => null];
+        }
+
+        return [
+            'title' => isset($data['title']) && \is_string($data['title']) ? $data['title'] : null,
+            'performer' => isset($data['artist']) && \is_string($data['artist'])
+                ? $data['artist']
+                : (isset($data['uploader']) && \is_string($data['uploader']) ? $data['uploader'] : null),
+        ];
     }
 }
