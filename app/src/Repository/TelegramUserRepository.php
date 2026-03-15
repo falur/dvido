@@ -17,4 +17,21 @@ final class TelegramUserRepository extends Repository
         return $this->findOne(['telegramId' => $telegramId]);
     }
 
+    /**
+     * @return list<TelegramUser>
+     */
+    public function findPaginated(int $limit, int $offset): array
+    {
+        return $this->select()
+            ->orderBy('createdAt', 'DESC')
+            ->limit($limit)
+            ->offset($offset)
+            ->fetchAll();
+    }
+
+    public function count(): int
+    {
+        return $this->select()->count();
+    }
+
 }
