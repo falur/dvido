@@ -7,7 +7,6 @@ namespace App\UseCase;
 use App\Application\Config\TelegramConfig;
 use App\Enum\DownloadStatus;
 use App\Enum\MessageType;
-use App\Repository\TelegramUserRepository;
 use App\Service\DownloadService;
 use App\Service\VkAudioService;
 use App\Service\VkTokenExpiredException;
