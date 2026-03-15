@@ -18,29 +18,44 @@ Add audio downloading support to the Telegram bot. The bot will auto-detect whet
 
 **New enum `MediaType`** (video / audio).
 
-**Platform config** (`app/config/telegram.php`) — each platform entry gets a `mediaType` field:
+**Platform config** (`app/config/telegram.php`) — each platform entry gets a `mediaType` field.
 
-| Pattern | Platform | MediaType |
-|---------|----------|-----------|
-| `music.youtube.com` | youtube_music | audio |
-| `vk.com/audio`, `vk.com/music` | vk_audio | audio |
-| `tiktok.com` | tiktok | video |
-| `instagram.com/(reels\|p)/` | instagram | video |
-| `rutube.ru/video/` | rutube | video |
-| `youtube.com`, `youtu.be` | youtube | ambiguous |
-| `vk.com/video` | vk | ambiguous |
+**IMPORTANT: Ordering constraint.** More specific patterns MUST appear before general ones. This is a breaking change to the existing config array order. Audio-specific patterns (music.youtube.com, vk.com/audio) must be listed BEFORE their general counterparts (youtube.com, vk.com/video).
 
-Platform matching order matters — more specific patterns (music.youtube.com) must be checked before general ones (youtube.com).
+| Order | Regex Pattern | Platform | MediaType |
+|-------|--------------|----------|-----------|
+| 1 | `#music\.youtube\.com#i` | youtube_music | audio |
+| 2 | `#vk\.com/(audio\|music)#i` | vk_audio | audio |
+| 3 | `#(youtube\.com\|youtu\.be)#i` | youtube | ambiguous |
+| 4 | `#vk\.com/video#i` | vk | ambiguous |
+| 5 | `#tiktok\.com#i` | tiktok | video |
+| 6 | `#instagram\.com/(reels?\|p)/#i` | instagram | video |
+| 7 | `#rutube\.ru/video/#i` | rutube | video |
 
-`ResolveVideoPlatformUseCase` is renamed to `ResolveMediaPlatformUseCase` and returns a result containing: platform name, platform label, and `MediaType` (video / audio / null for ambiguous).
+`ResolveVideoPlatformUseCase` is renamed to `ResolveMediaPlatformUseCase`. Return type changes from `?string` to a new **`ResolvedPlatformDto`**:
+
+```php
+class ResolvedPlatformDto {
+    public function __construct(
+        public readonly string $name,       // e.g. "youtube"
+        public readonly string $label,      // e.g. "YouTube"
+        public readonly ?MediaType $mediaType, // null = ambiguous
+    ) {}
+}
+```
+
+**Call sites that need updating:**
+- `UrlMessageHandler` — currently uses `?string` return, needs to destructure DTO
+- `CreateDownloadDto` — platform field stays string (uses `$dto->name`)
+- Translation calls — use `$dto->label` for display
 
 For URLs that don't match any configured platform — the bot responds with "unsupported platform" as it does today.
 
 ### 2. URL Handling Flow
 
 **UrlMessageHandler** updated flow:
-1. Resolve platform + mediaType
-2. If platform is null → "unsupported" message (unchanged)
+1. Resolve platform + mediaType via `ResolveMediaPlatformUseCase`
+2. If result is null → "unsupported" message (unchanged)
 3. Create Download entity (with `mediaType` field set, or null for ambiguous)
 4. If `mediaType` = video → push `DownloadVideoJob`, send "video_queued" message
 5. If `mediaType` = audio → push `DownloadAudioJob`, send "audio_queued" message
@@ -51,10 +66,11 @@ For URLs that don't match any configured platform — the bot responds with "uns
 - Callback data format: `media:{downloadId}:{type}` (e.g., `media:42:audio`)
 - Flow:
   1. Parse callback data
-  2. Update Download entity with chosen `mediaType`
-  3. Push appropriate Job (`DownloadVideoJob` or `DownloadAudioJob`)
-  4. Edit original message: remove inline keyboard, show "queued" status
-  5. Answer callback query
+  2. **Security: verify callback sender owns the download** — check that `$download->telegramUser->telegramId === $callbackQuery->from->id`. If not, answer callback with error and return.
+  3. Update Download entity with chosen `mediaType`
+  4. Push appropriate Job (`DownloadVideoJob` or `DownloadAudioJob`)
+  5. Edit original message: remove inline keyboard, show "queued" status
+  6. Answer callback query
 
 ### 3. DownloadService (Shared Logic)
 
@@ -73,7 +89,7 @@ For URLs that don't match any configured platform — the bot responds with "uns
 Refactored to use `DownloadService` for status management and cleanup. Core logic remains the same:
 - yt-dlp format: `best[height<=480]/bestvideo[height<=480]+bestaudio/best`
 - Sends via `$bot->sendVideo()`
-- Error handling delegates to `DownloadService`
+- **Bug fix:** if `sendVideo` throws, mark download as Failed (not Sent). Current code continues to mark as Sent even on send failure — this must be fixed.
 
 ### 5. DownloadAudioUseCase (New)
 
@@ -81,19 +97,22 @@ Refactored to use `DownloadService` for status management and cleanup. Core logi
 
 **yt-dlp command for audio:**
 ```
-yt-dlp -x --audio-format mp3 --audio-quality 0 --no-playlist --concurrent-fragments 4 -o {template} {url}
+yt-dlp -x --audio-format mp3 --audio-quality 0 --no-playlist --concurrent-fragments 4 --write-info-json -o {template} {url}
 ```
 
 Flags:
 - `-x` — extract audio only
 - `--audio-format mp3` — convert to MP3
 - `--audio-quality 0` — best quality
+- `--write-info-json` — writes `.info.json` file alongside the audio (used for metadata)
 
-**Metadata extraction:** Before downloading, run `yt-dlp --dump-json {url}` to get title and artist/uploader for `sendAudio` metadata.
+**Metadata extraction:** Parse the `.info.json` file written by yt-dlp (same download pass — no extra network request). Extract `title` and `artist`/`uploader` fields for `sendAudio` metadata. Clean up `.info.json` after reading.
 
 **Sending:** `$bot->sendAudio(InputFile::make($file), chat_id, caption, title: $title, performer: $performer)`
 
-**File size limit:** Same 50 MB Telegram limit applies.
+**Error handling:** If `sendAudio` throws, mark download as Failed immediately. Do not continue to mark as Sent.
+
+**File size limit:** Same 50 MB Telegram limit applies. Check after download, send error if exceeded.
 
 ### 6. New Job + Payload
 
@@ -115,24 +134,29 @@ Flags:
 
 **Enum `MessageType`** — add `Audio` case.
 
+**DTO `CreateDownloadDto`** — add nullable `mediaType` parameter. `CreateDownloadUseCase` sets it on the entity.
+
 ### 8. Localization
 
-New translation keys (both EN and RU):
+New and updated translation keys (both EN and RU):
 
 | Key | EN | RU |
 |-----|----|----|
-| `greeting` | Updated to mention audio support | Updated |
+| `greeting` | Updated to mention audio+video support | Updated |
 | `audio_queued` | "Downloading audio from {platform}..." | "Скачиваю аудио с {platform}..." |
 | `audio_caption` | "Audio from {platform}" | "Аудио с {platform}" |
 | `choose_media_type` | "What would you like to download?" | "Что хотите скачать?" |
 | `button_video` | "Video" | "Видео" |
 | `button_audio` | "Audio" | "Аудио" |
-| `audio_file_too_large` | "Audio file too large..." | "Аудиофайл слишком большой..." |
+| `file_too_large` | Made generic: "File is too large ({size} MB, limit {limit} MB)" | Generic version |
+
+Note: single generic `file_too_large` key for both video and audio (no separate `audio_file_too_large`).
 
 ## Error Handling
 
-- Same pattern as video: try/catch/finally with cleanup
+- try/catch/finally with cleanup in both UseCases
 - yt-dlp failure → status Failed, user notification
+- `sendVideo`/`sendAudio` failure → status Failed (fix: do NOT mark as Sent on send error)
 - File too large → status Failed, user notification with size info
 - Timeout: 300 seconds (same as video)
 
@@ -141,6 +165,7 @@ New translation keys (both EN and RU):
 **New files:**
 - `app/src/Enum/MediaType.php`
 - `app/src/UseCase/DownloadAudioUseCase.php`
+- `app/src/UseCase/Dto/ResolvedPlatformDto.php`
 - `app/src/Service/DownloadService.php`
 - `app/src/Endpoint/Job/DownloadAudioJob.php`
 - `app/src/Endpoint/Job/DownloadAudioPayload.php`
@@ -148,14 +173,15 @@ New translation keys (both EN and RU):
 - Migration file for `media_type` column
 
 **Modified files:**
-- `app/config/telegram.php` — expanded platform config with mediaType
+- `app/config/telegram.php` — expanded platform config with mediaType, reordered
 - `app/src/Application/Config/Platform.php` — add mediaType field
-- `app/src/Application/Config/TelegramConfig.php` — if needed
-- `app/src/UseCase/ResolveVideoPlatformUseCase.php` → rename + return mediaType
-- `app/src/UseCase/DownloadVideoUseCase.php` — refactor to use DownloadService
-- `app/src/Endpoint/Telegram/Handler/UrlMessageHandler.php` — branching by mediaType
+- `app/src/UseCase/ResolveVideoPlatformUseCase.php` → rename to `ResolveMediaPlatformUseCase`, return `ResolvedPlatformDto`
+- `app/src/UseCase/Dto/CreateDownloadDto.php` — add mediaType parameter
+- `app/src/UseCase/CreateDownloadUseCase.php` — set mediaType on entity
+- `app/src/UseCase/DownloadVideoUseCase.php` — refactor to use DownloadService, fix send error handling
+- `app/src/Endpoint/Telegram/Handler/UrlMessageHandler.php` — branching by mediaType, use DTO
 - `app/src/Endpoint/Telegram/routes.php` — add callback query handler
 - `app/src/Entity/Download.php` — add mediaType property
 - `app/src/Enum/MessageType.php` — add Audio case
-- `app/locale/en/messages.en.php` — new keys
-- `app/locale/ru/messages.ru.php` — new keys
+- `app/locale/en/messages.en.php` — new keys, update greeting + file_too_large
+- `app/locale/ru/messages.ru.php` — new keys, update greeting + file_too_large
