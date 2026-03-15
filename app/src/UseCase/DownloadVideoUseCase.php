@@ -113,7 +113,8 @@ final readonly class DownloadVideoUseCase
 
         $command = [
             $ytDlpPath,
-            '-f', 'best[height<=480]/bestvideo[height<=480]+bestaudio/best',
+            '-f', 'best[height<=480][ext=mp4]/bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/best[height<=480]/bestvideo[height<=480]+bestaudio/best',
+            '--merge-output-format', 'mp4',
             '--no-playlist',
             '--concurrent-fragments', '4',
             '-o', $outputTemplate,
