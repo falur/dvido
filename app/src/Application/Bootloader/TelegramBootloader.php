@@ -30,6 +30,7 @@ final class TelegramBootloader extends Bootloader
         return new Nutgram(
             $config->getBotToken(),
             new Configuration(
+                clientTimeout: 120,
                 container: new SpiralContainerAdapter($container),
             ),
         );
