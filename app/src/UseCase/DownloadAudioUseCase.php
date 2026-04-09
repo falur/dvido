@@ -125,6 +125,7 @@ final readonly class DownloadAudioUseCase
             '-x',
             '--audio-format', 'mp3',
             '--audio-quality', '0',
+            '--max-filesize', $this->config->getMaxFileSizeFlag(),
             '--no-playlist',
             '--concurrent-fragments', '4',
             '--write-info-json',
@@ -133,7 +134,7 @@ final readonly class DownloadAudioUseCase
         ];
 
         $process = new \Symfony\Component\Process\Process($command);
-        $process->setTimeout(300);
+        $process->setTimeout($this->config->isLocal() ? 900 : 300);
         $process->run();
 
         if (!$process->isSuccessful()) {

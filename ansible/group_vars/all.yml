@@ -47,6 +47,10 @@ ufw_allowed_ports:
   - "80"
   - "443"
 
+# Telegram Bot API Local Server
+telegram_api_port: 8081
+telegram_api_url: "http://127.0.0.1:{{ telegram_api_port }}"
+
 # Application environment
 app_env: production
 app_debug: "false"

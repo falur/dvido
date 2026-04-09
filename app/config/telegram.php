@@ -7,6 +7,7 @@ use App\Enum\MediaType;
 
 return [
     'botToken' => env('TELEGRAM_BOT_TOKEN', ''),
+    'apiUrl' => env('TELEGRAM_API_URL', '') ?: null,
     'adminIds' => \array_filter(
         \array_map('intval', \explode(',', env('ADMIN_IDS', ''))),
         static fn(int $id): bool => $id > 0,
@@ -14,7 +15,6 @@ return [
 
     'ytDlpPath' => env('YT_DLP_PATH', '/usr/local/bin/yt-dlp'),
     'downloadDir' => directory('runtime') . 'downloads',
-    'maxFileSize' => 50 * 1024 * 1024, // 50 MB
     // IMPORTANT: Order matters! More specific patterns MUST come before general ones.
     // Audio-specific patterns (music.youtube.com) must precede general (youtube.com).
     'platforms' => [

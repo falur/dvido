@@ -115,6 +115,7 @@ final readonly class DownloadVideoUseCase
             $ytDlpPath,
             '-f', 'best[height<=480][ext=mp4]/bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/best[height<=480]/bestvideo[height<=480]+bestaudio/best',
             '--merge-output-format', 'mp4',
+            '--max-filesize', $this->config->getMaxFileSizeFlag(),
             '--no-playlist',
             '--concurrent-fragments', '4',
             '-o', $outputTemplate,
@@ -122,7 +123,7 @@ final readonly class DownloadVideoUseCase
         ];
 
         $process = new \Symfony\Component\Process\Process($command);
-        $process->setTimeout(300);
+        $process->setTimeout($this->config->isLocal() ? 900 : 300);
         $process->run();
 
         if (!$process->isSuccessful()) {

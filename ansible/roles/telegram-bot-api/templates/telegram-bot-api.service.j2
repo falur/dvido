@@ -1,0 +1,19 @@
+[Unit]
+Description=Telegram Bot API Server
+After=network.target
+
+[Service]
+Type=simple
+User={{ app_user }}
+ExecStart=/usr/local/bin/telegram-bot-api \
+  --api-id={{ vault_telegram_api_id }} \
+  --api-hash={{ vault_telegram_api_hash }} \
+  --local \
+  --http-port={{ telegram_api_port }} \
+  --dir=/home/www-data/telegram-bot-api \
+  --log={{ app_shared }}/logs/telegram-bot-api.log
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

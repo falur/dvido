@@ -25,9 +25,7 @@
           notifempty
           create 0644 {{ app_user }} {{ app_group }}
           sharedscripts
-          postrotate
-              systemctl reload roadrunner > /dev/null 2>&1 || true
-          endscript
+          copytruncate
       }
     mode: "0644"
   tags: logrotate

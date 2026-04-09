@@ -11,5 +11,9 @@ vault_telegram_bot_token: "your_telegram_bot_token"
 # Encrypter key for Spiral (base64 encoded, 32 bytes)
 vault_encrypter_key: "your_encrypter_key"
 
+# Telegram Bot API Local Server (get from https://my.telegram.org)
+vault_telegram_api_id: "your_api_id"
+vault_telegram_api_hash: "your_api_hash"
+
 # Optional: Additional secrets
 # vault_sentry_dsn: "your_sentry_dsn"

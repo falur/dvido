@@ -39,6 +39,9 @@
     - role: ytdlp
       tags: [ytdlp, tools]
 
+    - role: telegram-bot-api
+      tags: [telegram-bot-api, bot-api]
+
     - role: angie
       tags: [angie, webserver]
 
@@ -58,6 +61,7 @@
         - postgresql
         - redis-server
         - angie
+        - telegram-bot-api
 
     - name: Display completion message
       ansible.builtin.debug:

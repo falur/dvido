@@ -12,9 +12,9 @@ final class TelegramConfig extends InjectableConfig
 
     protected array $config = [
         'botToken' => '',
+        'apiUrl' => null,
         'ytDlpPath' => 'yt-dlp',
         'downloadDir' => '',
-        'maxFileSize' => 50 * 1024 * 1024,
         'platforms' => [],
         'adminIds' => [],
     ];
@@ -34,9 +34,26 @@ final class TelegramConfig extends InjectableConfig
         return (string) ($this->config['downloadDir'] ?? '');
     }
 
+    public function getApiUrl(): ?string
+    {
+        $url = $this->config['apiUrl'] ?? null;
+
+        return \is_string($url) && $url !== '' ? $url : null;
+    }
+
+    public function isLocal(): bool
+    {
+        return $this->getApiUrl() !== null;
+    }
+
     public function getMaxFileSize(): int
     {
-        return (int) ($this->config['maxFileSize'] ?? 50 * 1024 * 1024);
+        return $this->isLocal() ? 2000 * 1024 * 1024 : 50 * 1024 * 1024;
+    }
+
+    public function getMaxFileSizeFlag(): string
+    {
+        return $this->isLocal() ? '2000M' : '50M';
     }
 
     /**

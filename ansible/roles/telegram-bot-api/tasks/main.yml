@@ -1,0 +1,75 @@
+---
+- name: Install build dependencies for telegram-bot-api
+  ansible.builtin.apt:
+    name:
+      - cmake
+      - gperf
+      - libssl-dev
+      - zlib1g-dev
+      - g++
+      - git
+    state: present
+  tags: telegram-bot-api
+
+- name: Check if telegram-bot-api binary exists
+  ansible.builtin.stat:
+    path: /usr/local/bin/telegram-bot-api
+  register: bot_api_binary
+  tags: telegram-bot-api
+
+- name: Clone telegram-bot-api repository
+  ansible.builtin.git:
+    repo: https://github.com/tdlib/telegram-bot-api.git
+    dest: /tmp/telegram-bot-api
+    recursive: yes
+    version: "8.3"
+  when: not bot_api_binary.stat.exists
+  tags: telegram-bot-api
+
+- name: Create build directory
+  ansible.builtin.file:
+    path: /tmp/telegram-bot-api/build
+    state: directory
+    mode: "0755"
+  when: not bot_api_binary.stat.exists
+  tags: telegram-bot-api
+
+- name: Build telegram-bot-api
+  ansible.builtin.shell: |
+    cd /tmp/telegram-bot-api/build
+    cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX:PATH=/usr/local ..
+    cmake --build . --target install -j "$(nproc)"
+  when: not bot_api_binary.stat.exists
+  tags: telegram-bot-api
+
+- name: Clean up build directory
+  ansible.builtin.file:
+    path: /tmp/telegram-bot-api
+    state: absent
+  when: not bot_api_binary.stat.exists
+  tags: telegram-bot-api
+
+- name: Create telegram-bot-api data directory
+  ansible.builtin.file:
+    path: /home/www-data/telegram-bot-api
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0755"
+  tags: telegram-bot-api
+
+- name: Deploy telegram-bot-api systemd unit
+  ansible.builtin.template:
+    src: telegram-bot-api.service.j2
+    dest: /etc/systemd/system/telegram-bot-api.service
+    mode: "0644"
+  notify: restart telegram-bot-api
+  tags: telegram-bot-api
+
+- name: Enable and start telegram-bot-api service
+  ansible.builtin.systemd:
+    name: telegram-bot-api
+    enabled: yes
+    state: started
+    daemon_reload: yes
+  tags: telegram-bot-api
