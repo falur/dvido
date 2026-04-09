@@ -61,7 +61,7 @@
         - postgresql
         - redis-server
         - angie
-        - telegram-bot-api
+        - docker
 
     - name: Display completion message
       ansible.builtin.debug:

@@ -1,7 +1,7 @@
 [Unit]
 Description=RoadRunner Application Server
-After=network.target postgresql.service redis.service telegram-bot-api.service
-Wants=telegram-bot-api.service
+After=network.target postgresql.service redis.service docker.service
+Wants=docker.service
 
 [Service]
 Type=simple
