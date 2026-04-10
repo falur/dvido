@@ -11,6 +11,7 @@
 /*.cache
 
 .DS_Store
+/*.pdf
 
 ansible/group_vars/vault.yml
 ansible/group_vars/vault.yml.prod

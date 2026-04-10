@@ -139,6 +139,13 @@ final readonly class DownloadAudioUseCase
             '--no-playlist',
             '--concurrent-fragments', '4',
             '--write-info-json',
+            // See DownloadVideoUseCase for the rationale behind these retry
+            // flags — Instagram CDN periodically drops TLS handshakes and the
+            // default back-to-back retries fall inside the same bad window.
+            '--socket-timeout', '20',
+            '--retries', '10',
+            '--retry-sleep', 'linear=1:5:1',
+            '--fragment-retries', '10',
             '-o', $outputTemplate,
             $url,
         ];

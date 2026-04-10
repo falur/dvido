@@ -40,6 +40,8 @@
           --exclude='vendor' \
           --exclude='ansible' \
           --exclude='rr' \
+          --exclude='.DS_Store' \
+          --exclude='*.pdf' \
           {{ playbook_dir }}/../../ {{ ansible_user }}@{{ ansible_host }}:{{ release_path }}/
       delegate_to: localhost
       become: false
