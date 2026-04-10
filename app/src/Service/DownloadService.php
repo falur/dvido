@@ -13,6 +13,7 @@ use App\UseCase\CreateMessageUseCase;
 use App\UseCase\Dto\CreateMessageDto;
 use App\UseCase\Dto\UpdateDownloadDto;
 use App\UseCase\UpdateDownloadUseCase;
+use Cycle\Database\DatabaseInterface;
 use Psr\Log\LoggerInterface;
 
 final readonly class DownloadService
@@ -21,6 +22,7 @@ final readonly class DownloadService
         private DownloadRepository $downloadRepository,
         private UpdateDownloadUseCase $updateDownload,
         private CreateMessageUseCase $createMessage,
+        private DatabaseInterface $database,
         private LoggerInterface $logger,
     ) {}
 
@@ -33,6 +35,33 @@ final readonly class DownloadService
         }
 
         return $download;
+    }
+
+    /**
+     * Atomically transition a download from `pending` to `downloading`.
+     *
+     * Returns the loaded entity if this caller won the race, or null if the
+     * download was already claimed (or finished) by someone else. Used as the
+     * second line of defence against the same downloadId being processed twice
+     * — for example when Telegram retries a webhook delivery while the first
+     * job is still in flight.
+     */
+    public function claimForProcessing(int $downloadId): ?Download
+    {
+        $affected = $this->database->execute(
+            'UPDATE downloads SET status = ? WHERE id = ? AND status = ?',
+            [
+                DownloadStatus::Downloading->value,
+                $downloadId,
+                DownloadStatus::Pending->value,
+            ],
+        );
+
+        if ($affected === 0) {
+            return null;
+        }
+
+        return $this->getDownload($downloadId);
     }
 
     public function updateStatus(Download $download, DownloadStatus $status): void

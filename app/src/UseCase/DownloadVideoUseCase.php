@@ -25,12 +25,23 @@ final readonly class DownloadVideoUseCase
 
     public function execute(int $downloadId): void
     {
-        $download = $this->downloadService->getDownload($downloadId);
+        // Atomic claim: returns null if another worker is already processing
+        // (or has already finished) this download. Prevents the same video
+        // from being downloaded and sent multiple times when a job ends up
+        // queued twice — e.g. due to Telegram retrying a webhook delivery.
+        $download = $this->downloadService->claimForProcessing($downloadId);
+
+        if ($download === null) {
+            $this->logger->info(\sprintf(
+                'DownloadVideoUseCase: skipping #%d, already claimed',
+                $downloadId,
+            ));
+            return;
+        }
+
         $filePath = null;
 
         try {
-            $this->downloadService->updateStatus($download, DownloadStatus::Downloading);
-
             $filePath = $this->downloadVideo($download->url);
             $rawSize = \filesize($filePath);
             $fileSize = $rawSize !== false && $rawSize > 0 ? $rawSize : null;

@@ -25,13 +25,23 @@ final readonly class DownloadAudioUseCase
 
     public function execute(int $downloadId): void
     {
-        $download = $this->downloadService->getDownload($downloadId);
+        // Atomic claim: returns null if another worker is already processing
+        // (or has already finished) this download. See DownloadVideoUseCase
+        // for the rationale.
+        $download = $this->downloadService->claimForProcessing($downloadId);
+
+        if ($download === null) {
+            $this->logger->info(\sprintf(
+                'DownloadAudioUseCase: skipping #%d, already claimed',
+                $downloadId,
+            ));
+            return;
+        }
+
         $filePath = null;
         $infoJsonPath = null;
 
         try {
-            $this->downloadService->updateStatus($download, DownloadStatus::Downloading);
-
             [$filePath, $infoJsonPath] = $this->downloadAudio($download->url);
             $rawSize = \filesize($filePath);
             $fileSize = $rawSize !== false && $rawSize > 0 ? $rawSize : null;
