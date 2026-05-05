@@ -129,17 +129,24 @@ final readonly class DownloadVideoUseCase
             '--max-filesize', $this->config->getMaxFileSizeFlag(),
             '--no-playlist',
             '--concurrent-fragments', '4',
-            // Survive transient TLS handshake drops from Instagram's CDN: cap
-            // each connect attempt at 20s, then back off linearly between
-            // retries so we don't burn all 10 attempts inside the same bad
-            // window. Worst case ≈235s, still inside the 300s process timeout.
             '--socket-timeout', '20',
             '--retries', '10',
             '--retry-sleep', 'linear=1:5:1',
             '--fragment-retries', '10',
-            '-o', $outputTemplate,
-            $url,
         ];
+
+        // Instagram blackholes TLS handshakes from this server's IPv4 path
+        // (Client Hello goes out, no Server Hello back, connect times out).
+        // The IPv6 route to www.instagram.com / *.cdninstagram.com works fine,
+        // so pin Instagram traffic to v6. Other platforms are left untouched
+        // because their IPv4 path is healthy and their v6 reachability is not.
+        if (\stripos($url, 'instagram.com') !== false) {
+            $command[] = '--force-ipv6';
+        }
+
+        $command[] = '-o';
+        $command[] = $outputTemplate;
+        $command[] = $url;
 
         $process = new \Symfony\Component\Process\Process($command);
         $process->setTimeout($this->config->isLocal() ? 900 : 300);
