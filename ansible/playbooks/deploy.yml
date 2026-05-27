@@ -12,6 +12,22 @@
     roadrunner_binary: "{{ current_path }}/rr"
 
   tasks:
+    - name: Update yt-dlp standalone binary
+      ansible.builtin.get_url:
+        url: https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp
+        dest: /usr/local/bin/yt-dlp
+        mode: "0755"
+        owner: root
+        group: root
+      tags: ytdlp
+
+    - name: Verify yt-dlp version
+      ansible.builtin.command:
+        cmd: yt-dlp --version
+      register: ytdlp_version
+      changed_when: false
+      tags: ytdlp
+
     - name: Set release folder name
       ansible.builtin.set_fact:
         release_folder: "{{ lookup('pipe', 'date +%d_%m_%y__%H_%M_%S') }}"

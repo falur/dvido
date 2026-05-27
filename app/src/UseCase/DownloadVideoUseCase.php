@@ -119,9 +119,58 @@ final readonly class DownloadVideoUseCase
             \mkdir($downloadDir, 0755, true);
         }
 
-        $outputTemplate = $downloadDir . '/' . \uniqid('video_', true) . '.%(ext)s';
         $ytDlpPath = $this->config->getYtDlpPath();
+        $lastError = null;
+        $networkFlags = $this->getNetworkFallbackFlags($url);
 
+        foreach ($networkFlags as $attempt => $networkFlag) {
+            $outputTemplate = $downloadDir . '/' . \uniqid('video_', true) . '.%(ext)s';
+            $command = $this->buildYtDlpCommand($ytDlpPath, $outputTemplate, $url, $networkFlag);
+
+            $process = new \Symfony\Component\Process\Process($command);
+            $process->setTimeout($this->config->isLocal() ? 900 : 300);
+            $process->run();
+
+            if ($process->isSuccessful()) {
+                $file = $this->findDownloadedFile($outputTemplate);
+                $this->logger->info('Downloaded video to ' . $file);
+
+                return $file;
+            }
+
+            $lastError = $process->getErrorOutput() . $process->getOutput();
+            $this->cleanupDownloadAttempt($outputTemplate);
+
+            if (!$this->isRetriableNetworkError($lastError) || $attempt === \array_key_last($networkFlags)) {
+                break;
+            }
+
+            $this->logger->warning('yt-dlp network attempt failed, trying next route', [
+                'network_flag' => $networkFlag ?? 'auto',
+                'url' => $url,
+            ]);
+        }
+
+        throw new \RuntimeException('yt-dlp failed: ' . $lastError);
+    }
+
+    /**
+     * @return list<?string>
+     */
+    private function getNetworkFallbackFlags(string $url): array
+    {
+        if (!\preg_match('#(^|//)([^/]+\.)?instagram\.com/#i', $url)) {
+            return [null];
+        }
+
+        return [null, '--force-ipv4', '--force-ipv6'];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function buildYtDlpCommand(string $ytDlpPath, string $outputTemplate, string $url, ?string $networkFlag): array
+    {
         $command = [
             $ytDlpPath,
             '-f', 'best[height<=480][ext=mp4]/bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/best[height<=480]/bestvideo[height<=480]+bestaudio/best',
@@ -135,27 +184,19 @@ final readonly class DownloadVideoUseCase
             '--fragment-retries', '10',
         ];
 
-        // Instagram blackholes TLS handshakes from this server's IPv4 path
-        // (Client Hello goes out, no Server Hello back, connect times out).
-        // The IPv6 route to www.instagram.com / *.cdninstagram.com works fine,
-        // so pin Instagram traffic to v6. Other platforms are left untouched
-        // because their IPv4 path is healthy and their v6 reachability is not.
-        if (\stripos($url, 'instagram.com') !== false) {
-            $command[] = '--force-ipv6';
+        if ($networkFlag !== null) {
+            $command[] = $networkFlag;
         }
 
         $command[] = '-o';
         $command[] = $outputTemplate;
         $command[] = $url;
 
-        $process = new \Symfony\Component\Process\Process($command);
-        $process->setTimeout($this->config->isLocal() ? 900 : 300);
-        $process->run();
+        return $command;
+    }
 
-        if (!$process->isSuccessful()) {
-            throw new \RuntimeException('yt-dlp failed: ' . $process->getErrorOutput());
-        }
-
+    private function findDownloadedFile(string $outputTemplate): string
+    {
         $outputPrefix = \str_replace('.%(ext)s', '', $outputTemplate);
         $files = \glob($outputPrefix . '.*');
 
@@ -163,8 +204,45 @@ final readonly class DownloadVideoUseCase
             throw new \RuntimeException('Downloaded file not found');
         }
 
-        $this->logger->info('Downloaded video to ' . $files[0]);
-
         return $files[0];
+    }
+
+    private function cleanupDownloadAttempt(string $outputTemplate): void
+    {
+        $outputPrefix = \str_replace('.%(ext)s', '', $outputTemplate);
+        $files = \glob($outputPrefix . '.*');
+
+        if ($files === false) {
+            return;
+        }
+
+        foreach ($files as $file) {
+            @\unlink($file);
+        }
+    }
+
+    private function isRetriableNetworkError(string $errorOutput): bool
+    {
+        $normalizedError = \strtolower($errorOutput);
+        $needles = [
+            'no route to host',
+            'network is unreachable',
+            'couldn\'t connect to server',
+            'connection timed out',
+            'read timed out',
+            'timed out',
+            'timeout',
+            'connection reset',
+            'connection refused',
+            'tls',
+        ];
+
+        foreach ($needles as $needle) {
+            if (\str_contains($normalizedError, $needle)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
