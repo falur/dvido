@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Telegram bot that downloads videos from YouTube, TikTok, Instagram Reels, VK, and Rutube via yt-dlp and sends them back to users.
+Telegram bot that downloads videos from YouTube, TikTok, Instagram Reels/Posts/Stories, VK, and Rutube via yt-dlp and sends them back to users.
 
 **Tech Stack:** PHP 8.5+, Spiral Framework 3.15, RoadRunner, PostgreSQL, Cycle ORM, Nutgram (Telegram bot framework), yt-dlp
 

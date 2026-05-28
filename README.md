@@ -1,6 +1,6 @@
 # TG Video Downloader Bot
 
-Telegram-бот для скачивания видео и аудио с YouTube, TikTok, Instagram Reels, VK, Rutube и других платформ через yt-dlp.
+Telegram-бот для скачивания видео и аудио с YouTube, TikTok, Instagram Reels/Posts/Stories, VK, Rutube и других платформ через yt-dlp.
 
 ## Возможности
 
@@ -19,7 +19,8 @@ Telegram-бот для скачивания видео и аудио с YouTube,
 | YouTube | Видео/Аудио | `youtube.com/watch?v=...`, `youtu.be/...` |
 | VK Video | Видео/Аудио | `vk.com/video...` |
 | TikTok | Видео | `tiktok.com/@user/video/...` |
-| Instagram Reels | Видео | `instagram.com/reels/...` |
+| Instagram Stories | Видео | `instagram.com/stories/...` |
+| Instagram Reels / Posts | Видео | `instagram.com/reel/...`, `instagram.com/p/...` |
 | Rutube | Видео | `rutube.ru/video/...` |
 
 ## Стек

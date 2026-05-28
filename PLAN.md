@@ -193,7 +193,8 @@ public function webhook(ServerRequestInterface $request, Nutgram $bot): Response
 - По URL определяет платформу через regex:
   - `youtube.com`, `youtu.be` → `youtube`
   - `tiktok.com` → `tiktok`
-  - `instagram.com/reel/` → `instagram`
+  - `instagram.com/stories/` → `instagram`
+  - `instagram.com/reel/`, `instagram.com/p/` → `instagram`
   - `vk.com/video` → `vk`
 - Возвращает название платформы (string) или `null` если URL не поддерживается
 
