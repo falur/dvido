@@ -40,28 +40,33 @@ final readonly class DownloadVideoUseCase
         }
 
         $filePath = null;
+        $infoJsonPath = null;
 
         try {
-            $filePath = $this->downloadVideo($download->url);
+            [$filePath, $infoJsonPath] = $this->downloadVideo($download->url);
             $rawSize = \filesize($filePath);
             $fileSize = $rawSize !== false && $rawSize > 0 ? $rawSize : null;
 
             $this->downloadService->markDownloaded($download, $fileSize);
+            $title = $this->extractTitle($infoJsonPath);
 
             $maxSize = $this->config->getMaxFileSize();
 
             if ($fileSize !== null && $fileSize > $maxSize) {
+                $fileSizeMb = \intdiv($fileSize, 1024 * 1024);
+                $maxSizeMb = \intdiv($maxSize, 1024 * 1024);
+
                 $this->bot->sendMessage(
                     text: $this->translator->trans('file_too_large', [
-                        'size' => (int) ($fileSize / 1024 / 1024),
-                        'limit' => (int) ($maxSize / 1024 / 1024),
+                        'size' => $fileSizeMb,
+                        'limit' => $maxSizeMb,
                     ]),
                     chat_id: $download->telegramUser->telegramId,
                 );
 
                 $this->downloadService->markFailed(
                     $download,
-                    \sprintf('File too large: %d MB', (int) ($fileSize / 1024 / 1024)),
+                    \sprintf('File too large: %d MB', $fileSizeMb),
                 );
 
                 return;
@@ -81,12 +86,10 @@ final readonly class DownloadVideoUseCase
                 $sentMessage = $this->bot->sendVideo(
                     video: InputFile::make($file),
                     chat_id: $chatId,
-                    caption: $this->translator->trans('video_caption', ['platform' => $download->platform]),
+                    caption: $title ?? $this->translator->trans('video_caption', ['platform' => $download->platform]),
                 );
             } finally {
-                if (\is_resource($file)) {
-                    \fclose($file);
-                }
+                \fclose($file);
             }
 
             $this->downloadService->createOutputMessage(
@@ -107,10 +110,14 @@ final readonly class DownloadVideoUseCase
             );
         } finally {
             $this->downloadService->cleanupFile($filePath);
+            $this->downloadService->cleanupFile($infoJsonPath);
         }
     }
 
-    private function downloadVideo(string $url): string
+    /**
+     * @return array{0: string, 1: string|null} [videoFilePath, infoJsonPath]
+     */
+    private function downloadVideo(string $url): array
     {
         $this->logger->info('Downloading video from ' . $url);
         $downloadDir = $this->config->getDownloadDir();
@@ -132,10 +139,10 @@ final readonly class DownloadVideoUseCase
             $process->run();
 
             if ($process->isSuccessful()) {
-                $file = $this->findDownloadedFile($outputTemplate);
+                [$file, $infoJsonPath] = $this->findDownloadedArtifacts($outputTemplate);
                 $this->logger->info('Downloaded video to ' . $file);
 
-                return $file;
+                return [$file, $infoJsonPath];
             }
 
             $lastError = $process->getErrorOutput() . $process->getOutput();
@@ -178,6 +185,7 @@ final readonly class DownloadVideoUseCase
             '--max-filesize', $this->config->getMaxFileSizeFlag(),
             '--no-playlist',
             '--concurrent-fragments', '4',
+            '--write-info-json',
             '--socket-timeout', '20',
             '--retries', '10',
             '--retry-sleep', 'linear=1:5:1',
@@ -195,7 +203,10 @@ final readonly class DownloadVideoUseCase
         return $command;
     }
 
-    private function findDownloadedFile(string $outputTemplate): string
+    /**
+     * @return array{0: string, 1: string|null} [videoFilePath, infoJsonPath]
+     */
+    private function findDownloadedArtifacts(string $outputTemplate): array
     {
         $outputPrefix = \str_replace('.%(ext)s', '', $outputTemplate);
         $files = \glob($outputPrefix . '.*');
@@ -204,7 +215,49 @@ final readonly class DownloadVideoUseCase
             throw new \RuntimeException('Downloaded file not found');
         }
 
-        return $files[0];
+        $videoFile = null;
+        $infoJsonFile = null;
+
+        foreach ($files as $file) {
+            if (\str_ends_with($file, '.info.json')) {
+                $infoJsonFile = $file;
+            } else {
+                $videoFile ??= $file;
+            }
+        }
+
+        if ($videoFile === null) {
+            throw new \RuntimeException('Downloaded video file not found');
+        }
+
+        return [$videoFile, $infoJsonFile];
+    }
+
+    private function extractTitle(?string $infoJsonPath): ?string
+    {
+        if ($infoJsonPath === null || !\file_exists($infoJsonPath)) {
+            return null;
+        }
+
+        $json = \file_get_contents($infoJsonPath);
+
+        if ($json === false) {
+            return null;
+        }
+
+        $data = \json_decode($json, true);
+
+        if (!\is_array($data) || !isset($data['title']) || !\is_string($data['title'])) {
+            return null;
+        }
+
+        $title = \trim($data['title']);
+
+        if ($title === '') {
+            return null;
+        }
+
+        return \mb_substr($title, 0, 1024);
     }
 
     private function cleanupDownloadAttempt(string $outputTemplate): void
