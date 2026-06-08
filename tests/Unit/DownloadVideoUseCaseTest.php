@@ -6,7 +6,6 @@ namespace Tests\Unit;
 
 use App\UseCase\DownloadVideoUseCase;
 use PHPUnit\Framework\TestCase;
-use ReflectionClass;
 
 final class DownloadVideoUseCaseTest extends TestCase
 {
@@ -114,9 +113,15 @@ final class DownloadVideoUseCaseTest extends TestCase
         }
     }
 
+    public function testFailureNoticeIsSuppressedAfterTelegramDeliveryAttempt(): void
+    {
+        $this->assertTrue($this->invokePrivate('shouldSendFailureNotice', false));
+        $this->assertFalse($this->invokePrivate('shouldSendFailureNotice', true));
+    }
+
     private function invokePrivate(string $method, mixed ...$args): mixed
     {
-        $class = new ReflectionClass(DownloadVideoUseCase::class);
+        $class = new \ReflectionClass(DownloadVideoUseCase::class);
         $instance = $class->newInstanceWithoutConstructor();
 
         return $class->getMethod($method)->invoke($instance, ...$args);

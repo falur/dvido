@@ -41,6 +41,7 @@ final readonly class DownloadVideoUseCase
 
         $filePath = null;
         $infoJsonPath = null;
+        $telegramDeliveryAttempted = false;
 
         try {
             [$filePath, $infoJsonPath] = $this->downloadVideo($download->url);
@@ -81,6 +82,7 @@ final readonly class DownloadVideoUseCase
             }
 
             $chatId = $download->telegramUser->telegramId;
+            $telegramDeliveryAttempted = true;
 
             try {
                 $sentMessage = $this->bot->sendVideo(
@@ -104,14 +106,21 @@ final readonly class DownloadVideoUseCase
 
             $this->downloadService->markFailed($download, $e->getMessage());
 
-            $this->bot->sendMessage(
-                text: $this->translator->trans('download_failed'),
-                chat_id: $download->telegramUser->telegramId,
-            );
+            if ($this->shouldSendFailureNotice($telegramDeliveryAttempted)) {
+                $this->bot->sendMessage(
+                    text: $this->translator->trans('download_failed'),
+                    chat_id: $download->telegramUser->telegramId,
+                );
+            }
         } finally {
             $this->downloadService->cleanupFile($filePath);
             $this->downloadService->cleanupFile($infoJsonPath);
         }
+    }
+
+    private function shouldSendFailureNotice(bool $telegramDeliveryAttempted): bool
+    {
+        return !$telegramDeliveryAttempted;
     }
 
     /**
