@@ -54,3 +54,7 @@ telegram_api_url: "http://127.0.0.1:{{ telegram_api_port }}"
 # Application environment
 app_env: production
 app_debug: "false"
+
+# yt-dlp
+# Путь к cookies-файлу на сервере (лежит в shared/, переживает релизы)
+yt_dlp_cookies_path: "{{ app_shared }}/cookies/instagram.txt"
