@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use App\Application\Config\TelegramConfig;
 use App\UseCase\DownloadVideoUseCase;
 use PHPUnit\Framework\TestCase;
 
@@ -119,10 +120,37 @@ final class DownloadVideoUseCaseTest extends TestCase
         $this->assertFalse($this->invokePrivate('shouldSendFailureNotice', true));
     }
 
+    public function testYtDlpCommandUsesConfiguredCookiesFile(): void
+    {
+        $command = $this->invokePrivateWithConfig(
+            new TelegramConfig([
+                'ytDlpCookiesPath' => '/var/lib/tg-video-bot/instagram-cookies.txt',
+            ]),
+            'buildYtDlpCommand',
+            'yt-dlp',
+            '/tmp/video.%(ext)s',
+            'https://www.instagram.com/reel/example/',
+            null,
+        );
+
+        $this->assertContains('--cookies', $command);
+        $this->assertContains('/var/lib/tg-video-bot/instagram-cookies.txt', $command);
+    }
+
     private function invokePrivate(string $method, mixed ...$args): mixed
     {
         $class = new \ReflectionClass(DownloadVideoUseCase::class);
         $instance = $class->newInstanceWithoutConstructor();
+
+        return $class->getMethod($method)->invoke($instance, ...$args);
+    }
+
+    private function invokePrivateWithConfig(TelegramConfig $config, string $method, mixed ...$args): mixed
+    {
+        $class = new \ReflectionClass(DownloadVideoUseCase::class);
+        $instance = $class->newInstanceWithoutConstructor();
+        $property = $class->getProperty('config');
+        $property->setValue($instance, $config);
 
         return $class->getMethod($method)->invoke($instance, ...$args);
     }

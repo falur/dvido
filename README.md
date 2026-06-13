@@ -137,6 +137,7 @@ app/
 |------------|----------|--------------|
 | `TELEGRAM_BOT_TOKEN` | Токен бота от @BotFather | — |
 | `YT_DLP_PATH` | Путь к yt-dlp | `/usr/local/bin/yt-dlp` |
+| `YT_DLP_COOKIES_PATH` | Путь к cookies-файлу для yt-dlp | — |
 | `DOWNLOAD_DIR` | Директория для временных файлов | `runtime/downloads` |
 | `DB_DATABASE` | Имя базы данных | `tg_video_bot` |
 | `DB_HOST` | Хост PostgreSQL | `127.0.0.1` |

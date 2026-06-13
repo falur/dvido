@@ -48,6 +48,18 @@ final class ResolveMediaPlatformUseCaseTest extends TestCase
         $this->assertSame(MediaType::Video, $resolved->mediaType);
     }
 
+    public function testInstagramShareReelsAreSupported(): void
+    {
+        $resolved = $this->getContainer()
+            ->get(ResolveMediaPlatformUseCase::class)
+            ->execute('https://www.instagram.com/share/reel/example/');
+
+        $this->assertNotNull($resolved);
+        $this->assertSame('instagram', $resolved->name);
+        $this->assertSame('Instagram Reels / Posts', $resolved->label);
+        $this->assertSame(MediaType::Video, $resolved->mediaType);
+    }
+
     public function testSupportedPlatformLabelsMentionInstagramStories(): void
     {
         $labels = \array_map(

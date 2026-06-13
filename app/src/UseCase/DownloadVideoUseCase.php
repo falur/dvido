@@ -205,6 +205,13 @@ final readonly class DownloadVideoUseCase
             $command[] = $networkFlag;
         }
 
+        $cookiesPath = $this->config->getYtDlpCookiesPath();
+
+        if ($cookiesPath !== null) {
+            $command[] = '--cookies';
+            $command[] = $cookiesPath;
+        }
+
         $command[] = '-o';
         $command[] = $outputTemplate;
         $command[] = $url;

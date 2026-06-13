@@ -14,6 +14,7 @@ final class TelegramConfig extends InjectableConfig
         'botToken' => '',
         'apiUrl' => null,
         'ytDlpPath' => 'yt-dlp',
+        'ytDlpCookiesPath' => null,
         'downloadDir' => '',
         'platforms' => [],
         'adminIds' => [],
@@ -27,6 +28,13 @@ final class TelegramConfig extends InjectableConfig
     public function getYtDlpPath(): string
     {
         return (string) ($this->config['ytDlpPath'] ?? 'yt-dlp');
+    }
+
+    public function getYtDlpCookiesPath(): ?string
+    {
+        $path = $this->config['ytDlpCookiesPath'] ?? null;
+
+        return \is_string($path) && $path !== '' ? $path : null;
     }
 
     public function getDownloadDir(): string

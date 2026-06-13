@@ -146,9 +146,18 @@ final readonly class DownloadAudioUseCase
             '--retries', '10',
             '--retry-sleep', 'linear=1:5:1',
             '--fragment-retries', '10',
-            '-o', $outputTemplate,
-            $url,
         ];
+
+        $cookiesPath = $this->config->getYtDlpCookiesPath();
+
+        if ($cookiesPath !== null) {
+            $command[] = '--cookies';
+            $command[] = $cookiesPath;
+        }
+
+        $command[] = '-o';
+        $command[] = $outputTemplate;
+        $command[] = $url;
 
         $process = new \Symfony\Component\Process\Process($command);
         $process->setTimeout($this->config->isLocal() ? 900 : 300);
