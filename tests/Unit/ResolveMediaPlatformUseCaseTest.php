@@ -60,6 +60,18 @@ final class ResolveMediaPlatformUseCaseTest extends TestCase
         $this->assertSame(MediaType::Video, $resolved->mediaType);
     }
 
+    public function testVkVideoRuLinksAreSupported(): void
+    {
+        $resolved = $this->getContainer()
+            ->get(ResolveMediaPlatformUseCase::class)
+            ->execute('https://vkvideo.ru/video-12108639_456239474');
+
+        $this->assertNotNull($resolved);
+        $this->assertSame('vk', $resolved->name);
+        $this->assertSame('VK Video', $resolved->label);
+        $this->assertNull($resolved->mediaType);
+    }
+
     public function testSupportedPlatformLabelsMentionInstagramStories(): void
     {
         $labels = \array_map(

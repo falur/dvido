@@ -21,7 +21,7 @@ return [
     'platforms' => [
         new Platform(name: 'youtube_music', pattern: '#music\.youtube\.com#i', label: 'YouTube Music', mediaType: MediaType::Audio),
         new Platform(name: 'youtube', pattern: '#(youtube\.com|youtu\.be)#i', label: 'YouTube', mediaType: null),
-        new Platform(name: 'vk', pattern: '#vk\.com/video#i', label: 'VK Video', mediaType: null),
+        new Platform(name: 'vk', pattern: '#(?:vk\.com|vkvideo\.ru)/video#i', label: 'VK Video', mediaType: null),
         new Platform(name: 'tiktok', pattern: '#tiktok\.com#i', label: 'TikTok', mediaType: MediaType::Video),
         new Platform(name: 'instagram', pattern: '#instagram\.com/(share/)?stories/#i', label: 'Instagram Stories', mediaType: MediaType::Video),
         new Platform(name: 'instagram', pattern: '#instagram\.com/(share/)?(reels?|p|tv)/#i', label: 'Instagram Reels / Posts', mediaType: MediaType::Video),

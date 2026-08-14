@@ -17,7 +17,7 @@ Telegram-бот для скачивания видео и аудио с YouTube,
 | YouTube Music | Аудио | `music.youtube.com/watch?v=...` |
 | VK Музыка | Аудио | `vk.com/audio...`, `vk.com/music...` |
 | YouTube | Видео/Аудио | `youtube.com/watch?v=...`, `youtu.be/...` |
-| VK Video | Видео/Аудио | `vk.com/video...` |
+| VK Video | Видео/Аудио | `vk.com/video...`, `vkvideo.ru/video...` |
 | TikTok | Видео | `tiktok.com/@user/video/...` |
 | Instagram Stories | Видео | `instagram.com/stories/...` |
 | Instagram Reels / Posts | Видео | `instagram.com/reel/...`, `instagram.com/p/...` |
