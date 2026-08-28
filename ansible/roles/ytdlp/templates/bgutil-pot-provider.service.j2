@@ -1,0 +1,17 @@
+[Unit]
+Description=BgUtils PO Token provider for yt-dlp
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ app_user }}
+Group={{ app_group }}
+WorkingDirectory=/opt/bgutil-ytdlp-pot-provider/{{ bgutil_pot_provider_version }}/server/node_modules
+Environment=DENO_DIR=/var/cache/bgutil-ytdlp-pot-provider
+ExecStart=/usr/local/bin/deno run --allow-env --allow-net --allow-ffi=. --allow-read=. ../src/main.ts
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -38,7 +38,7 @@ Telegram-бот для скачивания видео и аудио с YouTube,
 
 - PHP 8.5+ с расширениями: pgsql, redis, curl, mbstring, sockets
 - PostgreSQL
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) + ffmpeg
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) + ffmpeg + Deno 2.3+ и BgUtils PO Token provider (YouTube challenges)
 - Composer
 
 ### Установка

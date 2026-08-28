@@ -12,20 +12,9 @@
     roadrunner_binary: "{{ current_path }}/rr"
 
   tasks:
-    - name: Update yt-dlp standalone binary
-      ansible.builtin.get_url:
-        url: https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp
-        dest: /usr/local/bin/yt-dlp
-        mode: "0755"
-        owner: root
-        group: root
-      tags: ytdlp
-
-    - name: Verify yt-dlp version
-      ansible.builtin.command:
-        cmd: yt-dlp --version
-      register: ytdlp_version
-      changed_when: false
+    - name: Install yt-dlp and its YouTube JavaScript runtime
+      ansible.builtin.import_role:
+        name: ytdlp
       tags: ytdlp
 
     - name: Set release folder name

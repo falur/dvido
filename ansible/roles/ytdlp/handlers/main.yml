@@ -1,0 +1,6 @@
+---
+- name: Restart BgUtils PO Token provider
+  ansible.builtin.systemd:
+    name: bgutil-pot-provider
+    state: restarted
+    daemon_reload: true
