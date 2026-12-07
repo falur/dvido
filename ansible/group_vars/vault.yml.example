@@ -8,8 +8,14 @@ vault_db_password: "your_secure_database_password"
 # Telegram Bot Token
 vault_telegram_bot_token: "your_telegram_bot_token"
 
+# Telegram Webhook Secret Token (X-Telegram-Bot-Api-Secret-Token)
+vault_telegram_webhook_secret: "your_random_webhook_secret"
+
 # Encrypter key for Spiral (base64 encoded, 32 bytes)
 vault_encrypter_key: "your_encrypter_key"
+
+# Comma-separated Telegram user IDs allowed to access /admin
+vault_admin_ids: "123456789"
 
 # Telegram Bot API Local Server (get from https://my.telegram.org)
 vault_telegram_api_id: "your_api_id"

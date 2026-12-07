@@ -8,6 +8,7 @@ use App\Enum\MediaType;
 return [
     'botToken' => env('TELEGRAM_BOT_TOKEN', ''),
     'apiUrl' => env('TELEGRAM_API_URL', '') ?: null,
+    'webhookSecret' => env('TELEGRAM_WEBHOOK_SECRET', '') ?: null,
     'adminIds' => \array_filter(
         \array_map('intval', \explode(',', env('ADMIN_IDS', ''))),
         static fn(int $id): bool => $id > 0,

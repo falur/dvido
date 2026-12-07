@@ -13,6 +13,7 @@ final class TelegramConfig extends InjectableConfig
     protected array $config = [
         'botToken' => '',
         'apiUrl' => null,
+        'webhookSecret' => null,
         'ytDlpPath' => 'yt-dlp',
         'ytDlpCookiesPath' => null,
         'downloadDir' => '',
@@ -47,6 +48,13 @@ final class TelegramConfig extends InjectableConfig
         $url = $this->config['apiUrl'] ?? null;
 
         return \is_string($url) && $url !== '' ? $url : null;
+    }
+
+    public function getWebhookSecret(): ?string
+    {
+        $secret = $this->config['webhookSecret'] ?? null;
+
+        return \is_string($secret) && $secret !== '' ? $secret : null;
     }
 
     public function isLocal(): bool

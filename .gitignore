@@ -8,10 +8,13 @@
 /protoc-gen-php-grpc*
 
 /.env
+/.env.*
+!/.env.sample
 /*.cache
 
 .DS_Store
 /*.pdf
 
+ansible/inventory/production
 ansible/group_vars/vault.yml
 ansible/group_vars/vault.yml.prod

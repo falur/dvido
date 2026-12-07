@@ -37,7 +37,8 @@
       ansible.builtin.shell: |
         rsync -az --delete \
           --exclude='.git' \
-          --exclude='.cloude' \
+          --exclude='.claude' \
+          --exclude='.codex' \
           --exclude='.idea' \
           --exclude='.env' \
           --exclude='.env.*' \

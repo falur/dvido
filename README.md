@@ -136,6 +136,9 @@ app/
 | Переменная | Описание | По умолчанию |
 |------------|----------|--------------|
 | `TELEGRAM_BOT_TOKEN` | Токен бота от @BotFather | — |
+| `TELEGRAM_API_URL` | URL локального Telegram Bot API сервера (опционально) | — |
+| `TELEGRAM_WEBHOOK_SECRET` | Секрет для валидации вебхука (`X-Telegram-Bot-Api-Secret-Token`) | — |
+| `ADMIN_IDS` | Telegram ID администраторов через запятую | — |
 | `YT_DLP_PATH` | Путь к yt-dlp | `/usr/local/bin/yt-dlp` |
 | `YT_DLP_COOKIES_PATH` | Путь к cookies-файлу для yt-dlp | — |
 | `DOWNLOAD_DIR` | Директория для временных файлов | `runtime/downloads` |

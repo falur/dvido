@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Endpoint\Web;
 
+use App\Application\Config\TelegramConfig;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use SergiX44\Nutgram\Hydrator\Hydrator;
@@ -23,11 +24,16 @@ final class TelegramController
 
     public function __construct(
         private readonly ResponseWrapper $response,
+        private readonly TelegramConfig $config,
     ) {}
 
-    #[Route(route: '/api/telegram/webhook', name: 'telegram.webhook', methods: ['POST', 'GET'])]
+    #[Route(route: '/api/telegram/webhook', name: 'telegram.webhook', methods: ['POST'])]
     public function webhook(ServerRequestInterface $request, Nutgram $bot): ResponseInterface
     {
+        if (!$this->isValidWebhookSecret($request)) {
+            return $this->response->create(403);
+        }
+
         $body = (string) $request->getBody();
 
         /** @var array<string, mixed>|null $data */
@@ -50,6 +56,19 @@ final class TelegramController
         }
 
         return $this->response->create(200);
+    }
+
+    private function isValidWebhookSecret(ServerRequestInterface $request): bool
+    {
+        $expectedSecret = $this->config->getWebhookSecret();
+
+        if ($expectedSecret === null) {
+            return true;
+        }
+
+        $providedSecret = $request->getHeaderLine('X-Telegram-Bot-Api-Secret-Token');
+
+        return $providedSecret !== '' && \hash_equals($expectedSecret, $providedSecret);
     }
 
     /**

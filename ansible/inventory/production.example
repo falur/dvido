@@ -1,0 +1,6 @@
+[webservers]
+# Copy this file to inventory/production and replace with your server IP or hostname
+server1 ansible_host=YOUR_SERVER_IP ansible_user=root
+
+[webservers:vars]
+ansible_python_interpreter=/usr/bin/python3

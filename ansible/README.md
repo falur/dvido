@@ -27,7 +27,8 @@ pip3 install ansible
 ansible/
 ├── ansible.cfg           # Конфигурация Ansible
 ├── inventory/
-│   └── production        # Inventory с хостами
+│   ├── production.example # Шаблон inventory
+│   └── production         # Inventory с хостами (в .gitignore)
 ├── group_vars/
 │   ├── all.yml          # Общие переменные
 │   └── vault.yml        # Секреты (зашифровано)
@@ -48,7 +49,11 @@ ansible/
 
 ### 1. Настройка inventory
 
-Отредактируйте `inventory/production` и укажите IP вашего сервера:
+Скопируйте шаблон и укажите IP вашего сервера:
+
+```bash
+cp inventory/production.example inventory/production
+```
 
 ```ini
 [webservers]
@@ -82,7 +87,11 @@ ansible-vault create group_vars/vault.yml
 ```yaml
 vault_db_password: "your_secure_database_password"
 vault_telegram_bot_token: "your_telegram_bot_token"
+vault_telegram_webhook_secret: "your_random_webhook_secret"
 vault_encrypter_key: "your_encrypter_key"
+vault_admin_ids: "123456789"
+vault_telegram_api_id: "your_api_id"
+vault_telegram_api_hash: "your_api_hash"
 ```
 
 ### 4. Запуск playbook
@@ -129,7 +138,11 @@ ansible-playbook playbooks/server.yml --ask-vault-pass --tags "php,angie"
 |------------|----------|
 | `vault_db_password` | Пароль для PostgreSQL |
 | `vault_telegram_bot_token` | Токен Telegram бота |
+| `vault_telegram_webhook_secret` | Секрет для проверки заголовка `X-Telegram-Bot-Api-Secret-Token` |
 | `vault_encrypter_key` | Ключ шифрования Spiral |
+| `vault_admin_ids` | Telegram ID администраторов (через запятую) |
+| `vault_telegram_api_id` | API ID для локального Telegram Bot API сервера |
+| `vault_telegram_api_hash` | API Hash для локального Telegram Bot API сервера |
 
 ## Верификация после установки
 
@@ -182,6 +195,7 @@ ansible-playbook playbooks/server.yml --ask-vault-pass -vvv
 ## Запуск:
 
 1. Настроить inventory
+cp ansible/inventory/production.example ansible/inventory/production
 vim ansible/inventory/production
 
 2. Настроить переменные
